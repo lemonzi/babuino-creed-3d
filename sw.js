@@ -1,4 +1,4 @@
-const CACHE_NAME = 'babuino-3d-v5';
+const CACHE_NAME = 'babuino-3d-v6';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -6,8 +6,8 @@ const PRECACHE_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './assets/styles.css?v=21',
-  './assets/bundle.js?v=21'
+  './assets/styles.css?v=22',
+  './assets/bundle.js?v=22'
 ];
 
 self.addEventListener('install', (event) => {

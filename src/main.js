@@ -8,6 +8,7 @@ import { Engine3D } from './engine3d.js';
 import { AudioEngine } from './audio.js';
 import { HUD } from './hud.js';
 import { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText, getLoreWhisper } from './i18n.js';
+import { Canvas3DFallbackRenderer } from './canvas3d_fallback.js';
 
 const MOVE_CODE_MAP = {
   Digit1: 'frontflip',
@@ -46,6 +47,9 @@ const SCROLL_BLOCK_CODES = new Set([
 let canvas = null;
 let hudRoot = null;
 let renderer = null;
+let canvas3d = null;
+let rendererMode = 'webgl2'; // 'webgl2' | 'canvas3d'
+let rendererInfo = '';
 let scene = null;
 let camera = null;
 let world = null;
@@ -54,6 +58,12 @@ let vfx = null;
 let engine = null;
 let audio = null;
 let hud = null;
+
+const activeCamState = {
+  pos: { x: 0, y: 3, z: 6 },
+  lookAt: { x: 0, y: 1.5, z: -4 },
+  fov: 60
+};
 
 let viewW = 1280;
 let viewH = 720;
@@ -318,19 +328,28 @@ function loadLevel(idx, keepTitle = false, forceRebuild = false) {
   }
 
   const st = getCurrentState();
-  if (world && st.level) {
-    if (!forceRebuild && builtLevelIndex === safeIdx && typeof world.resetDynamicState === 'function') {
-      world.resetDynamicState(st.level);
-    } else if (typeof world.buildLevel === 'function') {
-      world.buildLevel(st.level);
-      builtLevelIndex = safeIdx;
+  if (rendererMode === 'canvas3d' && canvas3d) {
+    if (st.level && typeof canvas3d.setLevel === 'function') {
+      canvas3d.setLevel(st.level);
     }
-  }
-  if (baboon && typeof baboon.reset === 'function' && st.player) {
-    baboon.reset(st.player.x, st.player.y, st.player.z);
-  }
-  if (vfx && typeof vfx.reset === 'function') {
-    vfx.reset();
+    if (typeof canvas3d.reset === 'function') {
+      canvas3d.reset();
+    }
+  } else {
+    if (world && st.level) {
+      if (!forceRebuild && builtLevelIndex === safeIdx && typeof world.resetDynamicState === 'function') {
+        world.resetDynamicState(st.level);
+      } else if (typeof world.buildLevel === 'function') {
+        world.buildLevel(st.level);
+        builtLevelIndex = safeIdx;
+      }
+    }
+    if (baboon && typeof baboon.reset === 'function' && st.player) {
+      baboon.reset(st.player.x, st.player.y, st.player.z);
+    }
+    if (vfx && typeof vfx.reset === 'function') {
+      vfx.reset();
+    }
   }
   if (hud && typeof hud.hideCinematicQuote === 'function') {
     hud.hideCinematicQuote();
@@ -444,8 +463,11 @@ function handleEvent(type, payload) {
       if (vfx && typeof vfx.emitMoveBurst === 'function') {
         vfx.emitMoveBurst(pos, moveId, isPerfect);
       }
-      if (vfx && typeof vfx.emitTrail === 'function' && baboon && typeof baboon.getAnchorPoints === 'function') {
-        vfx.emitTrail(baboon.getAnchorPoints(), player, moveId);
+      if (vfx && typeof vfx.emitTrail === 'function') {
+        const anchors = baboon && typeof baboon.getAnchorPoints === 'function' ? baboon.getAnchorPoints() : null;
+        if (anchors || rendererMode === 'canvas3d') {
+          vfx.emitTrail(anchors, player, moveId);
+        }
       }
       if (audio && typeof audio.playMove === 'function') {
         audio.playMove(moveId, isPerfect);
@@ -718,13 +740,20 @@ function handleEvent(type, payload) {
 }
 
 function handleResize() {
-  if (!canvas || !renderer || !camera) return;
+  if (!canvas) return;
   viewW = Math.max(320, window.innerWidth || 1280);
   viewH = Math.max(240, window.innerHeight || 720);
   isMobile = detectMobile();
   const maxDpr = isMobile ? 1.5 : 2;
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 
+  if (rendererMode === 'canvas3d' && canvas3d) {
+    canvas3d.isMobile = isMobile;
+    canvas3d.setSize(viewW, viewH, dpr);
+    return;
+  }
+
+  if (!renderer || !camera) return;
   renderer.setPixelRatio(dpr);
   renderer.setSize(viewW, viewH, false);
   canvas.style.width = `${viewW}px`;
@@ -1322,7 +1351,7 @@ function pollGamepad(dt) {
 }
 
 function applyCamera(state, time) {
-  if (!camera || !state) return;
+  if (!state) return;
   const player = state.player || { x: 0, y: 0, z: 0 };
 
   if (screenMode === 'title' || screenMode === 'briefing') {
@@ -1331,14 +1360,26 @@ function applyCamera(state, time) {
     const camX = player.x + Math.sin(orbitAngle) * radius;
     const camZ = player.z + Math.cos(orbitAngle) * radius;
     const camY = player.y + (screenMode === 'briefing' ? 2.75 : 2.35) + Math.sin(time * 0.35) * 0.22;
-
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(player.x, player.y + 1.35, player.z - 2.6);
-
+    const lookX = player.x;
+    const lookY = player.y + 1.35;
+    const lookZ = player.z - 2.6;
     const titleFov = 54;
-    if (Math.abs(camera.fov - titleFov) > 0.05) {
-      camera.fov = titleFov;
-      camera.updateProjectionMatrix();
+
+    activeCamState.pos.x = camX;
+    activeCamState.pos.y = camY;
+    activeCamState.pos.z = camZ;
+    activeCamState.lookAt.x = lookX;
+    activeCamState.lookAt.y = lookY;
+    activeCamState.lookAt.z = lookZ;
+    activeCamState.fov = titleFov;
+
+    if (camera) {
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(lookX, lookY, lookZ);
+      if (Math.abs(camera.fov - titleFov) > 0.05) {
+        camera.fov = titleFov;
+        camera.updateProjectionMatrix();
+      }
     }
     return;
   }
@@ -1351,17 +1392,26 @@ function applyCamera(state, time) {
   const shakeY = shake > 0.001 ? Math.cos(time * 53.7) * shake * 0.75 : 0;
   const shakeZ = shake > 0.001 ? Math.sin(time * 43.1) * shake * 0.5 : 0;
 
-  camera.position.set(
-    cam.pos.x + shakeX,
-    cam.pos.y + shakeY,
-    cam.pos.z + shakeZ
-  );
-  camera.lookAt(cam.lookAt.x, cam.lookAt.y, cam.lookAt.z);
-
+  const px = cam.pos.x + shakeX;
+  const py = cam.pos.y + shakeY;
+  const pz = cam.pos.z + shakeZ;
   const targetFov = typeof cam.fov === 'number' ? cam.fov : 60;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = targetFov;
-    camera.updateProjectionMatrix();
+
+  activeCamState.pos.x = px;
+  activeCamState.pos.y = py;
+  activeCamState.pos.z = pz;
+  activeCamState.lookAt.x = cam.lookAt.x;
+  activeCamState.lookAt.y = cam.lookAt.y;
+  activeCamState.lookAt.z = cam.lookAt.z;
+  activeCamState.fov = targetFov;
+
+  if (camera) {
+    camera.position.set(px, py, pz);
+    camera.lookAt(cam.lookAt.x, cam.lookAt.y, cam.lookAt.z);
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
   }
 }
 
@@ -1430,12 +1480,18 @@ function tick(ts) {
 
     applyCamera(state, animTime);
 
-    if (world && typeof world.update === 'function') {
-      world.update(dt, animTime, player, camera, ev);
-    }
+    if (rendererMode === 'canvas3d') {
+      if (canvas3d && typeof canvas3d.update === 'function') {
+        canvas3d.update(dt, animTime, state);
+      }
+    } else {
+      if (world && typeof world.update === 'function') {
+        world.update(dt, animTime, player, camera, ev);
+      }
 
-    if (vfx && typeof vfx.update === 'function') {
-      vfx.update(dt, animTime, player, ev);
+      if (vfx && typeof vfx.update === 'function') {
+        vfx.update(dt, animTime, player, ev);
+      }
     }
   } else {
     applyCamera(state, animTime);
@@ -1449,8 +1505,14 @@ function tick(ts) {
     audio.setFlowIntensity(screenMode === 'playing' ? flow : 0.14);
   }
 
-  // Render Three.js WebGL scene (paused safely while WebGL context is lost)
-  if (!contextLost && renderer && scene && camera) {
+  // Render active 3D scene (Three.js WebGL2 or True 3D Perspective Canvas-2D Fallback)
+  if (rendererMode === 'canvas3d' && canvas3d) {
+    try {
+      canvas3d.render(state, activeCamState, animTime);
+    } catch (renderErr) {
+      showDiagnosticBar(`Canvas3D render error: ${renderErr && renderErr.message ? renderErr.message : String(renderErr)}`);
+    }
+  } else if (!contextLost && renderer && scene && camera) {
     try {
       renderer.render(scene, camera);
     } catch (renderErr) {
@@ -1515,55 +1577,116 @@ function showDiagnosticBar(message) {
   if (msgNode) msgNode.textContent = text;
 }
 
+function replaceCanvasElement(oldCanvas) {
+  const fresh = document.createElement('canvas');
+  fresh.id = 'game-canvas';
+  if (oldCanvas) {
+    fresh.className = oldCanvas.className || '';
+    const ariaLabel = oldCanvas.getAttribute('aria-label');
+    if (ariaLabel) fresh.setAttribute('aria-label', ariaLabel);
+    if (oldCanvas.parentNode) {
+      oldCanvas.parentNode.replaceChild(fresh, oldCanvas);
+    } else {
+      document.body.appendChild(fresh);
+    }
+  } else {
+    const shell = document.getElementById('game-shell') || document.body;
+    shell.insertBefore(fresh, shell.firstChild);
+  }
+  canvas = fresh;
+  return fresh;
+}
+
+function probeWebGLSupport() {
+  try {
+    const c2 = document.createElement('canvas');
+    const gl2 = c2 && typeof c2.getContext === 'function' ? c2.getContext('webgl2') : null;
+    const p2 = !!gl2;
+    if (gl2 && typeof gl2.getExtension === 'function') {
+      const ext2 = gl2.getExtension('WEBGL_lose_context');
+      if (ext2 && typeof ext2.loseContext === 'function') ext2.loseContext();
+    }
+    const c1 = document.createElement('canvas');
+    const gl1 =
+      c1 && typeof c1.getContext === 'function'
+        ? (c1.getContext('webgl') || c1.getContext('experimental-webgl'))
+        : null;
+    const p1 = !!gl1;
+    if (gl1 && typeof gl1.getExtension === 'function') {
+      const ext1 = gl1.getExtension('WEBGL_lose_context');
+      if (ext1 && typeof ext1.loseContext === 'function') ext1.loseContext();
+    }
+    return { webgl2: p2, webgl1: p1 };
+  } catch (_e) {
+    return { webgl2: false, webgl1: false };
+  }
+}
+
+function isForcedCanvasMode() {
+  try {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const params = new URLSearchParams(window.location.search || '');
+    const flag = (params.get('renderer') || '').toLowerCase();
+    return flag === 'canvas' || flag === 'canvas3d';
+  } catch (_e) {
+    return false;
+  }
+}
+
 function createResilientRenderer() {
+  const probe = probeWebGLSupport();
+
+  if (isForcedCanvasMode()) {
+    rendererInfo = `webgl2=${!!probe.webgl2}, webgl1=${!!probe.webgl1}, err=forced-canvas`;
+    return null;
+  }
+
+  // If neither WebGL2 nor WebGL1 is exposed at all (e.g. GPU crash / disabled / blocklisted),
+  // skip doomed Three.js context creation so zero WebGL console errors are emitted and boot Canvas3D immediately!
+  if (!probe.webgl2 && !probe.webgl1) {
+    rendererInfo = 'webgl2=false, webgl1=false, err=webgl-unavailable';
+    return null;
+  }
+
   let r = null;
   let shadowsEnabled = !isMobile;
+  const errParts = [];
 
-  // Attempt 1: Pixel/Android-safe mobile fast-path (mediump, no MSAA, no stencil, no shadows, NoToneMapping)
-  // or Desktop high-performance PBR + PCFSoftShadowMap
+  // Attempt 1: Bare stock Three.js options on #game-canvas (avoiding risky stencil/mediump/alpha overrides
+  // that Android Chrome ANGLE/Vulkan drivers on Pixel devices can reject!)
   try {
-    r = new THREE.WebGLRenderer(
-      isMobile
-        ? {
-            canvas,
-            antialias: false,
-            alpha: false,
-            stencil: false,
-            precision: 'mediump',
-            powerPreference: 'default',
-            failIfMajorPerformanceCaveat: false
-          }
-        : {
-            canvas,
-            antialias: true,
-            alpha: false,
-            powerPreference: 'high-performance',
-            failIfMajorPerformanceCaveat: false
-          }
-    );
-  } catch (_err1) {
+    r = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !isMobile,
+      failIfMajorPerformanceCaveat: false
+    });
+  } catch (err1) {
+    errParts.push(err1 && err1.message ? err1.message : String(err1));
     r = null;
   }
 
-  // Attempt 2: Minimal WebGL fallback without shadows or tone mapping
+  // Attempt 2: Swap in a brand-new fresh <canvas id="game-canvas"> in DOM and retry pure stock Three.js
+  // with ZERO custom flags (never reuse a <canvas> after a failed getContext attempt!)
   if (!r) {
     shadowsEnabled = false;
+    const freshCanvas = replaceCanvasElement(canvas);
     try {
-      r = new THREE.WebGLRenderer({
-        canvas,
-        antialias: false,
-        alpha: false,
-        stencil: false,
-        precision: 'mediump',
-        powerPreference: 'default',
-        failIfMajorPerformanceCaveat: false
-      });
-    } catch (_err2) {
+      r = new THREE.WebGLRenderer({ canvas: freshCanvas });
+    } catch (err2) {
+      errParts.push(err2 && err2.message ? err2.message : String(err2));
       r = null;
     }
   }
 
-  if (!r) return null;
+  if (!r) {
+    const errMsg = errParts.length ? errParts.join(' | ').slice(0, 140) : 'context-null';
+    rendererInfo = `webgl2=${!!probe.webgl2}, webgl1=${!!probe.webgl1}, err=${errMsg}`;
+    return null;
+  }
+
+  const isWgl2 = !!(r.capabilities && r.capabilities.isWebGL2);
+  const errMsg = errParts.length ? errParts.join(' | ').slice(0, 100) : 'none';
+  rendererInfo = `webgl2=${isWgl2}, webgl1=${!!probe.webgl1}, err=${errMsg}`;
 
   r.setClearColor(isMobile ? 0x161210 : 0x0a1210, 1);
   if (isMobile || !shadowsEnabled) {
@@ -1618,49 +1741,65 @@ function init() {
     isMobile = detectMobile();
 
     renderer = createResilientRenderer();
-    if (!renderer) {
-      renderWebGLFallback();
-      onLangChange(renderWebGLFallback);
-      return;
+    if (renderer) {
+      rendererMode = 'webgl2';
+      canvas3d = null;
+
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        contextLost = true;
+        showDiagnosticBar('WebGL context lost on device GPU. Waiting to restore or tap Reset Cache & Reload.');
+      });
+
+      canvas.addEventListener('webglcontextrestored', () => {
+        contextLost = false;
+        builtLevelIndex = -1;
+        hideDiagnosticBar();
+        try {
+          renderer.setClearColor(isMobile ? 0x161210 : 0x0a1210, 1);
+          handleResize();
+          const st = getCurrentState();
+          if (world && st.level && typeof world.buildLevel === 'function') {
+            world.buildLevel(st.level);
+            builtLevelIndex = selectedLevel;
+          }
+          applyCamera(st, animTime);
+          if (world && typeof world.update === 'function') {
+            world.update(0.016, animTime, st.player, camera, getEagleVisionValue(st));
+          }
+          renderer.render(scene, camera);
+        } catch (restoreErr) {
+          showDiagnosticBar(`WebGL restore failed: ${restoreErr && restoreErr.message ? restoreErr.message : String(restoreErr)}`);
+        }
+      });
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, viewW / viewH, 0.15, 420);
+
+      world = new World3D(scene, { isMobile });
+      baboon = new BaboonRig3D({ isMobile });
+      if (baboon.group) scene.add(baboon.group);
+      if (baboon.worldClothGroup) scene.add(baboon.worldClothGroup);
+
+      vfx = new VFX3D(scene);
+    } else {
+      // Seamless Zero-WebGL True 3D Perspective Canvas-2D Fallback!
+      // Swap #game-canvas to a brand-new clean <canvas> so getContext('2d') never collides with prior WebGL attempts.
+      rendererMode = 'canvas3d';
+      replaceCanvasElement(canvas);
+      canvas3d = new Canvas3DFallbackRenderer(canvas, { isMobile });
+      if (!canvas3d.ctx) {
+        renderWebGLFallback();
+        onLangChange(renderWebGLFallback);
+        return;
+      }
+      scene = null;
+      camera = null;
+      world = null;
+      baboon = null;
+      vfx = canvas3d;
     }
 
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      contextLost = true;
-      showDiagnosticBar('WebGL context lost on device GPU. Waiting to restore or tap Reset Cache & Reload.');
-    });
-
-    canvas.addEventListener('webglcontextrestored', () => {
-      contextLost = false;
-      builtLevelIndex = -1;
-      hideDiagnosticBar();
-      try {
-        renderer.setClearColor(isMobile ? 0x161210 : 0x0a1210, 1);
-        handleResize();
-        const st = getCurrentState();
-        if (world && st.level && typeof world.buildLevel === 'function') {
-          world.buildLevel(st.level);
-          builtLevelIndex = selectedLevel;
-        }
-        applyCamera(st, animTime);
-        if (world && typeof world.update === 'function') {
-          world.update(0.016, animTime, st.player, camera, getEagleVisionValue(st));
-        }
-        renderer.render(scene, camera);
-      } catch (restoreErr) {
-        showDiagnosticBar(`WebGL restore failed: ${restoreErr && restoreErr.message ? restoreErr.message : String(restoreErr)}`);
-      }
-    });
-
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(60, viewW / viewH, 0.15, 420);
-
-    world = new World3D(scene, { isMobile });
-    baboon = new BaboonRig3D({ isMobile });
-    if (baboon.group) scene.add(baboon.group);
-    if (baboon.worldClothGroup) scene.add(baboon.worldClothGroup);
-
-    vfx = new VFX3D(scene);
     engine = new Engine3D({ onEvent: handleEvent });
     audio = new AudioEngine();
 
@@ -1776,6 +1915,9 @@ function init() {
     };
 
     hud = new HUD(hudRoot, hudCallbacks);
+    if (hud && typeof hud.setRendererInfo === 'function') {
+      hud.setRendererInfo(rendererMode, rendererInfo);
+    }
 
     // PWA install prompt wiring
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -1813,23 +1955,28 @@ function init() {
 
     // Render frame 0 synchronously so the 3D canopy scene is immediately visible on load
     try {
-      if (baboon && typeof baboon.update === 'function' && initState.player) {
-        baboon.update(initState.player, 1 / 60, 0, 0);
-      }
-      if (world && typeof world.update === 'function') {
-        world.update(1 / 60, 0, initState.player, camera, 0);
-      }
-      if (vfx && typeof vfx.update === 'function') {
-        vfx.update(1 / 60, 0, initState.player, 0);
-      }
-      if (!contextLost && renderer && scene && camera) {
-        renderer.render(scene, camera);
+      if (rendererMode === 'canvas3d' && canvas3d) {
+        canvas3d.update(1 / 60, 0, initState);
+        canvas3d.render(initState, activeCamState, 0);
+      } else {
+        if (baboon && typeof baboon.update === 'function' && initState.player) {
+          baboon.update(initState.player, 1 / 60, 0, 0);
+        }
+        if (world && typeof world.update === 'function') {
+          world.update(1 / 60, 0, initState.player, camera, 0);
+        }
+        if (vfx && typeof vfx.update === 'function') {
+          vfx.update(1 / 60, 0, initState.player, 0);
+        }
+        if (!contextLost && renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
       }
     } catch (initRenderErr) {
       showDiagnosticBar(`Initial 3D render error: ${initRenderErr && initRenderErr.message ? initRenderErr.message : String(initRenderErr)}`);
     }
 
-    // Public WebGL QA & debugging handle
+    // Public WebGL & Canvas3D QA & debugging handle
     window.BC3D = {
       start: (idx) => startGame(typeof idx === 'number' ? idx : selectedLevel),
       openBriefing: (idx) => openBriefing(typeof idx === 'number' ? idx : selectedLevel),
@@ -1841,6 +1988,9 @@ function init() {
       addCameraZoom: (d) => (engine && typeof engine.addCameraZoom === 'function' ? engine.addCameraZoom(d) : 1),
       setCameraZoom: (m) => (engine && typeof engine.setCameraZoom === 'function' ? engine.setCameraZoom(m) : 1),
       isMobile,
+      rendererMode,
+      rendererInfo,
+      canvas3d,
       engine,
       baboon,
       world,

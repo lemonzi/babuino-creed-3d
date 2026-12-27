@@ -24,6 +24,7 @@ const JS_FILES = [
   'sprites.js',
   'world3d.js',
   'vfx3d.js',
+  'canvas3d_fallback.js',
   'engine3d.js',
   'audio.js',
   'hud.js',
@@ -91,8 +92,8 @@ function assertFiniteVec3(v, label) {
 
 console.log('\n=== Canopy Runner: Babuino 3D v2.0 — Automated Verification ===\n');
 
-// 1. Syntax check all 11 src/*.js files + zero active backflip move + zero ShaderMaterial
-await test('All 11 src/*.js modules pass node --check, contain 0 backflip move defs & 0 ShaderMaterial', () => {
+// 1. Syntax check all 12 src/*.js files + zero active backflip move + zero ShaderMaterial
+await test('All 12 src/*.js modules pass node --check, contain 0 backflip move defs & 0 ShaderMaterial', () => {
   const activeBackflipRe = /\bbackflip\s*:|case\s+['"]backflip['"]|['"]backflip['"]\s*:/i;
   for (const file of JS_FILES) {
     const full = path.join(SRC_DIR, file);
@@ -113,6 +114,7 @@ const baboonMod = await import('../src/baboon3d.js');
 const spritesMod = await import('../src/sprites.js');
 const audioMod = await import('../src/audio.js');
 const vfxMod = await import('../src/vfx3d.js');
+const canvas3dMod = await import('../src/canvas3d_fallback.js');
 
 const { CFG, MOVES, MOVE_ORDER, KEY_TO_MOVE, PALETTES } = configMod;
 const { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText, getLoreWhisper } = i18nMod;
@@ -122,6 +124,7 @@ const { BaboonRig3D } = baboonMod;
 const { BaboonSprites } = spritesMod;
 const { AudioEngine } = audioMod;
 const { VFX3D } = vfxMod;
+const { Canvas3DFallbackRenderer } = canvas3dMod;
 
 // 3. Config contract (7 moves, tightened bounding box constants)
 await test('config.js defines CFG, 7 MOVES (1-7), KEY_TO_MOVE, tightened bounds & 4 PALETTES', () => {
@@ -775,19 +778,131 @@ await test('Input-mode auto-hide, W3C Gamepad API & Mouse Left/Right-Drag + Whee
   setLang('en');
 });
 
-// 21. Build outputs & Network-First SW v5 verification (if built)
+// 21. Canvas3DFallbackRenderer projects all 3 chapters & all 7 parkour moves with 0 NaNs & 0 negative arc radii
+await test('Canvas3DFallbackRenderer renders all 3 chapters, Canopy Sight & all 7 moves with 0 NaNs and 0 negative radii', () => {
+  let negRadiusCount = 0;
+  let nonFiniteCallCount = 0;
+  const checkFinite = (...nums) => {
+    for (const n of nums) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) nonFiniteCallCount++;
+    }
+  };
+  const makeGrad = () => ({ addColorStop: () => {} });
+  const mockCtx = {
+    save: () => {},
+    restore: () => {},
+    setTransform: (...a) => checkFinite(...a),
+    createLinearGradient: (...a) => { checkFinite(...a); return makeGrad(); },
+    createRadialGradient: (x0, y0, r0, x1, y1, r1) => {
+      checkFinite(x0, y0, r0, x1, y1, r1);
+      if (r0 < 0 || r1 < 0) negRadiusCount++;
+      return makeGrad();
+    },
+    fillRect: (...a) => checkFinite(...a),
+    beginPath: () => {},
+    closePath: () => {},
+    moveTo: (x, y) => checkFinite(x, y),
+    lineTo: (x, y) => checkFinite(x, y),
+    quadraticCurveTo: (cx, cy, x, y) => checkFinite(cx, cy, x, y),
+    arc: (x, y, r, s, e) => { checkFinite(x, y, r, s, e); if (r < 0) negRadiusCount++; },
+    ellipse: (x, y, rx, ry, rot, s, e) => { checkFinite(x, y, rx, ry, rot, s, e); if (rx < 0 || ry < 0) negRadiusCount++; },
+    fill: () => {},
+    stroke: () => {}
+  };
+  const mockCanvas = {
+    width: 0,
+    height: 0,
+    style: {},
+    getContext: (kind) => (kind === '2d' ? mockCtx : null)
+  };
+
+  const c3d = new Canvas3DFallbackRenderer(mockCanvas, { isMobile: true });
+  c3d.setSize(844, 390, 3);
+  assert.equal(c3d.dpr, 1.5, 'Mobile DPR should cap cleanly at 1.5');
+
+  const engine = new Engine3D({ onEvent: () => {} });
+  for (let lvl = 0; lvl < 3; lvl++) {
+    engine.loadLevel(lvl);
+    engine.setUnlockAll(true);
+    for (let f = 0; f < 5; f++) engine.update(1 / 60);
+    const st = engine.getState();
+    c3d.setLevel(st.level);
+    c3d.reset();
+    c3d.update(1 / 60, lvl * 2.5, st);
+    c3d.render(st, st.camera, lvl * 2.5);
+    const stats = c3d.getLastFrameStats();
+    assert.ok(stats.polyCount > 30, `Chapter ${lvl} rendered too few 3D primitives (${stats.polyCount})`);
+    assert.ok(stats.projectedPoints > 80, `Chapter ${lvl} projected too few 3D points (${stats.projectedPoints})`);
+    assert.equal(stats.nanCount, 0, `Chapter ${lvl} produced NaNs during projection`);
+
+    // Also render with Canopy Sight active & Side camera
+    engine.toggleEagleVision();
+    engine.toggleCameraMode();
+    for (let f = 0; f < 20; f++) engine.update(1 / 60);
+    const stSideEv = engine.getState();
+    c3d.render(stSideEv, stSideEv.camera, lvl * 2.5 + 0.5);
+    assert.equal(c3d.getLastFrameStats().nanCount, 0, `Chapter ${lvl} side+EV produced NaNs`);
+    engine.toggleEagleVision();
+    engine.toggleCameraMode();
+  }
+
+  // Exercise all 7 moves + fall stages + synchronize + leap_of_faith + victory_salute + all VFX emitters
+  engine.loadLevel(0);
+  engine.setUnlockAll(true);
+  const baseSt = engine.getState();
+  c3d.setLevel(baseSt.level);
+  const allStates = ['idle', 'run', 'sprint', 'jump', 'fall', 'desync', 'synchronize', 'leap_of_faith', 'victory_salute', ...ALL_7_MOVES];
+  for (let idx = 0; idx < allStates.length; idx++) {
+    const stName = allStates[idx];
+    const p = baseSt.player;
+    p.state = stName;
+    p.moveProgress = 0.45;
+    p.fallSeverity = stName === 'fall' ? 0.85 : 0;
+    if (ALL_7_MOVES.includes(stName)) {
+      c3d.emitMoveBurst({ x: p.x, y: p.y, z: p.z }, stName, stName === 'kong');
+      c3d.emitTrail(null, p, stName);
+    }
+    c3d.update(1 / 60, idx * 0.25, baseSt);
+    c3d.render(baseSt, baseSt.camera, idx * 0.25);
+    assert.equal(c3d.getLastFrameStats().nanCount, 0, `State ${stName} produced NaNs`);
+  }
+  c3d.emitUnlockWave({ x: 0, y: 1, z: -6 });
+  c3d.emitSyncWave({ x: 0, y: 1, z: -6 });
+  c3d.emitDoves({ x: 0, y: 3, z: -6 }, 8);
+  c3d.emitRelicPickup({ x: 0, y: 1, z: -6 });
+  c3d.emitDust({ x: 0, y: 0, z: -6 }, 6);
+  c3d.emitLeaves({ x: 0, y: 1, z: -6 }, 14);
+  c3d.emitDesyncShards({ x: 0, y: 1, z: -6 });
+  c3d.emitFallWind({ x: 0, y: 4, z: -6 }, 0.9);
+  c3d.update(1 / 60, 5.0, baseSt);
+  c3d.render(baseSt, baseSt.camera, 5.0);
+
+  assert.equal(negRadiusCount, 0, `Detected ${negRadiusCount} negative arc/ellipse radii`);
+  assert.equal(nonFiniteCallCount, 0, `Detected ${nonFiniteCallCount} non-finite canvas draw coordinates`);
+
+  // Verify resilient WebGL + Canvas3D wiring in main.js & hud.js
+  const mainSrc = fs.readFileSync(path.join(SRC_DIR, 'main.js'), 'utf8');
+  const hudSrc = fs.readFileSync(path.join(SRC_DIR, 'hud.js'), 'utf8');
+  assert.ok(mainSrc.includes('Canvas3DFallbackRenderer'), 'main.js missing Canvas3DFallbackRenderer');
+  assert.ok(mainSrc.includes('replaceCanvasElement'), 'main.js missing fresh canvas swap on WebGL retry/fallback');
+  assert.ok(mainSrc.includes('rendererMode'), 'main.js missing BC3D.rendererMode');
+  assert.ok(mainSrc.includes('rendererInfo'), 'main.js missing BC3D.rendererInfo');
+  assert.ok(hudSrc.includes('setRendererInfo'), 'hud.js missing setRendererInfo footer helper');
+});
+
+// 22. Build outputs & Network-First SW v6 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v5 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v6 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v5'), 'sw.js missing babuino-3d-v5 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v6'), 'sw.js missing babuino-3d-v6 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
-    assert.ok(swSrc.includes('./assets/bundle.js?v=21'), 'sw.js missing ./assets/bundle.js?v=21');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=22'), 'sw.js missing ./assets/bundle.js?v=22');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=21'), 'index.html missing ./assets/styles.css?v=21');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=21'), 'index.html missing ./assets/bundle.js?v=21');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=22'), 'index.html missing ./assets/styles.css?v=22');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=22'), 'index.html missing ./assets/bundle.js?v=22');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');

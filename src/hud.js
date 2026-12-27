@@ -825,6 +825,7 @@ export class HUD {
                 '<span class="ac-btn-secondary-inner" data-i18n="pause.titleScreen">' + escapeHtml(t('pause.titleScreen')) + '</span>' +
               '</button>' +
             '</div>' +
+            '<div class="ac-renderer-footer" data-ref="rendererFooter" style="margin-top:4px;font-size:10px;line-height:1.3;letter-spacing:0.04em;color:rgba(244,239,230,0.52);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -924,6 +925,7 @@ export class HUD {
     this._el.completeScreen = q('[data-screen="complete"]');
     this._el.rotateOverlay = q('[data-ref="rotateOverlay"]');
     this._el.installBtn = q('[data-ref="installBtn"]');
+    this._el.rendererFooter = q('[data-ref="rendererFooter"]');
 
     this._el.syncDiamonds = q('[data-ref="syncDiamonds"]');
     this._el.syncPips = Array.from(this._el.syncDiamonds.querySelectorAll('.ac-sync-pip'));
@@ -1710,6 +1712,14 @@ export class HUD {
       }
     }
     return this._inputMode;
+  }
+
+  setRendererInfo(mode, info) {
+    if (!this._el || !this._el.rendererFooter) return;
+    const label = mode === 'canvas3d' ? '3D Canvas-2D' : 'WebGL2';
+    const text = info ? `Engine: ${label} · ${info}` : `Engine: ${label}`;
+    this._el.rendererFooter.textContent = text;
+    this._el.rendererFooter.title = text;
   }
 
   showScreen(name, data) {
