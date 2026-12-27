@@ -1,59 +1,53 @@
-# Creed of the Canopy 3D: Babuino
+# Canopy Runner: Babuino — Ruins of the Four Rivers (3D)
 
-A true **3D Three.js WebGL** **Assassin's Creed × Jungle Parkour** platformer starring an articulated hooded **Babuino Assassin** traversing sunlit ancient Mayan/Khmer temples, misty emerald aqueducts, and a torchlit crimson sanctum using **8 signature 3D parkour moves** — with dual 3D cameras, real-time Verlet cloth cape/sashes, Eagle Vision shader/emissive swap, procedural Web Audio, and a landscape-first multi-touch mobile control deck.
+An original **3D Three.js WebGL** jungle parkour platformer starring **Kael'an**, a fearless young **Sun-Runner Baboon** bounding across sunlit, rainforest-reclaimed ruins of the four rivers — featuring **7 signature 3D parkour moves**, progressive Solar Shrines, crumbling ancient slabs, low stone archways, dual 3D cameras, Canopy Sight, real-time cloth physics, procedural Web Audio, full **EN / CA / ES** localization, and a Pixel/Android-hardened multi-touch handheld PWA deck.
 
 - **Play Live (3D Edition):** [https://lemonzi.github.io/babuino-creed-3d/](https://lemonzi.github.io/babuino-creed-3d/)
-- **2D Original Edition:** [https://lemonzi.github.io/babuino-creed/](https://lemonzi.github.io/babuino-creed/)
+- **2D Edition:** [https://lemonzi.github.io/babuino-creed/](https://lemonzi.github.io/babuino-creed/)
 
 ---
 
 ## Features
 
-- **Sculptural 3D Babuino Assassin**: Multi-part Three.js baboon character with elongated dog-like baboon muzzle, cheek tufts, shoulder mane, articulated limbs, 6-segment tail, pointed ivory Eagle-Beak Assassin hood with crimson lining & gold trim, and real-time 3D Verlet silk cape and twin crimson waist sashes.
-- **8 Unmistakably Distinct 3D Parkour Moves**: Every move pair features contrasting 3D silhouettes, rotation axes, posture choreography, and true 3D motion-trail ribbons (including a twin cyan-gold DNA helix ribbon for **Cork**).
-- **Dual 3D Camera Modes (`Tab`)**:
-  - **3D Chase Camera**: Dynamic over-the-shoulder Assassin perspective with speed-reactive FOV, vault framing, and smooth left-mouse-drag orbit.
-  - **3D Side Diorama**: Classic side-scrolling 3D profile framing with depth parallax for precision platforming.
-- **3 Handcrafted 3D Jungle Temple Sequences**:
-  - **Sequence I — Dawn of the Canopy**: Golden sunrise Mayan terraces, stepped sandstone temples, Ceiba rainforest canopy, and diegetic vault lanes introducing all 8 moves.
-  - **Sequence II — Emerald Aqueduct**: Misty jade canyon, arched stone aqueducts, cascading waterfalls, and multi-tier shortcuts.
-  - **Sequence III — Crimson Eagle Sanctum**: Torchlit twilight sanctuary with flickering braziers, tight Thief corridors, and a soaring Viewpoint spire.
-- **Real-Time 3D Eagle Vision (`E`)**: Smoothly shifts lighting, fog, and world emissives into Animus cobalt-indigo — illuminating vaults in molten gold, climbable ledges in electric cyan, hazards in crimson, and relics/viewpoints in white-gold.
-- **360° Viewpoint Synchronization & Leap of Faith (`F`)**: Perch atop each sequence's Eagle Beam, orbit 360° while white doves scatter across the canopy, and dive head-first into the hay bed below.
-- **Landscape-First Handheld Multi-Touch Controls**: Virtual 360° bottom-left analog joystick (independent pointer tracking) paired with a bottom-right Jump / Smart Vault / Sync cluster and compact `4×2` 8-move pad so moving and executing parkour tricks simultaneously never drops inputs, plus a clean portrait rotate prompt.
-- **Zero External Network Dependencies**: Bundles Three.js + all first-party modules into both GitHub Pages assets (`assets/bundle.js`, `assets/styles.css`) and a 100% offline single-file HTML build (`dist/babuino-creed-3d.html`).
+- **Original Sun-Runner 3D Baboon Hero**: Articulated Three.js baboon with shaggy olive-ochre mane, elongated baboon muzzle, rounded furry ears, 6-segment broken-arch tail, woven charcoal-terracotta brow-band, jade-beaded chest harness with a golden Sun-Spiral medallion, and real-time 3D Verlet traveler scarf and twin terracotta-gold ribbons.
+- **7 Parkour-Gated 3D Techniques**: Every move has unmistakable 3D choreography, responsive mid-air steering, forward-lane landing assist, generous auto-ledge mantle, and distinct 3D motion trails. Levels are genuinely parkour-gated with low stone lintels, wide waterfall chasms, high limestone balconies, and trembling crumbling slabs.
+- **Progressive Solar Shrines & Free-Run Toggle**: Chapter I awakens all 7 moves step-by-step at glowing Solar Shrines right before matching obstacles (with golden pulse + non-blocking Technique Briefing). Chapters II & III unlock all 7 immediately, and a **Free-Run (Unlock All)** switch is always available in the Sun-Stone Guide (`P`).
+- **3-Act Story & Cinematic Canopy Plunge**: Skippable **Chapter Briefings**, atmospheric **Sun-Stone Inscriptions** discovered mid-run, **Summit Call (`F`)** scattering scarlet macaws above the Sky Perch, a head-first **Canopy Plunge** into an emerald moss-and-hibiscus bed, a **2.2s hero-orbit victory salute** with letterboxed Epilogue Quote, and a full **Chapter Complete Epilogue** (including the Act III Grand Finale).
+- **3 Handcrafted Chapters**:
+  - **Chapter I — Sunlit Canopy Steps**: Ninety moss-swallowed limestone steps climbing above the drowned four rivers, weathered stone lioness gate, and seven Solar Shrines.
+  - **Chapter II — Jade Cascade Viaducts**: Hanging ochre and terracotta river-houses, rusted crimson iron lattice trusses draped in lianas, crumbling spans, and twin waterfalls.
+  - **Chapter III — Amber Crown Spire**: Root-woven arches of the old quarter, golden swarms over torchlit battlements, and the great reclaimed bell-tower crowning the valley.
+- **Canopy Sight (`E`) & Dual 3D Cameras (`Tab`)**: Shift into rainforest-emerald primate instinct mode (vaults blaze solar gold, ledges glow electric jade, hazards glow volcanic coral) and toggle smoothly between **3D Chase Camera** (with left-mouse-drag orbit) and **3D Side Camera**.
+- **EN / CA / ES Localization & Offline PWA**: Instant English, Català, and Español switching on Title & Guide screens, Network-First Service Worker (`babuino-3d-v4`), mobile GPU Lambert fast-path + ground contact shadow for zero white screens on Android Pixel/Mali/PowerVR, and a 100% offline single-file HTML bundle (`dist/babuino-creed-3d.html`).
 
 ---
 
-## Controls & 8 Signature 3D Parkour Moves
+## Controls & 7 Signature 3D Parkour Moves
 
 ### Core Controls
 | Action | Keys / Input |
 | :--- | :--- |
 | Move in 3D (Forward / Back / Left / Right) | `W` `A` `S` `D` or Arrow Keys (or Left 360° Analog Joystick on touch) |
 | Orbit 3D Chase Camera | Left-Mouse Drag |
-| Toggle 3D Chase / Side Diorama Camera | `Tab` |
-| Jump / Wall-Kick / Ledge Mantle | `Space` |
-| Smart Contextual Vault | `Shift` or `V` |
-| Eagle Vision | `E` |
-| Synchronize at Eagle Viewpoint | `F` |
-| Pause / 8-Move Codex | `P` or `Esc` |
+| Toggle 3D Chase / Side Camera | `Tab` |
+| Jump / Wall-Kick / Auto-Mantle | `Space` |
+| Smart Contextual Vault | `Shift`, `V`, or `Q` |
+| Canopy Sight | `E` |
+| Summit Call at Sky Perch | `F` |
+| Pause / Sun-Stone Guide & Free-Run Toggle | `P` or `Esc` |
 | Mute Audio | `M` |
 | Quick Restart | `Backspace` |
 
-### The 8 Parkour Moves
-| # | Move | Keys | Category | 3D Biomechanics & Role |
+### The 7 Parkour Moves
+| # | Move | Keys | Category | 3D Role |
 | :-: | :--- | :---: | :---: | :--- |
-| 1 | **Backflip** (*Shadow Ascent*) | `1` / `Q` | Flip | High vertical tucked backward pitch (`+2π`) to reach overhanging temple ledges |
-| 2 | **Front Flip** (*Crimson Roll*) | `2` / `Z` | Flip | Tight forward cannonball somersault (`-2π`) with momentum-preserving landing roll |
-| 3 | **Side Flip** (*Canopy Barrel*) | `3` / `X` | Flip | Lateral 3D Z-axis barrel-roll (`±2π`) turned sideways with knees hugged tight |
-| 4 | **Kong Vault** (*Primate Surge*) | `4` / `K` | Vault | Head-first horizontal Superman dive planting both hands forward into an explosive chasm launch |
-| 5 | **Reverse Vault** (*Whirlwind Feint*) | `5` / `R` | Vault | Hand-planted `360°` vertical-axis yaw pirouette with sweeping high flair legs onto upper tiers |
-| 6 | **Gainer** (*Moon-Kick Arc*) | `6` / `G` | Trick | Zero-hand-plant forward-traveling wide arched backbend moon-kick with lead leg kicking skyward |
-| 7 | **Cork** (*Animus Helix*) | `7` / `C` | Trick | Long fully-extended off-axis layout with arms crossed tight spinning `360°` longitudinally + twin cyan-gold DNA helix |
-| 8 | **Thief Vault** (*Phantom Stride*) | `8` / `T` | Vault | Feet-first reclined hurdle posture with both legs extended ahead and a trailing single-hand hip tap |
-
-> **Perfect Vault Bonus**: Trigger **Kong**, **Reverse**, or **Thief** (or press `Shift`/`V` Smart Vault) when approaching any carved vault altar to anchor onto the obstacle for boosted 3D launch velocity, trail burst, and bonus Sync points.
+| 1 | **Front Flip** (*Sunburst Roll*) | `1` / `Z` | Flip | Compact tucked forward somersault clearing briars and slipping cleanly beneath low stone archways |
+| 2 | **Side Flip** (*Canopy Barrel*) | `2` / `X` | Flip | Platform-aware lateral 3D barrel-roll weaving through thorn slalom lanes and narrow viaduct perches |
+| 3 | **Kong Vault** (*Primate Surge*) | `3` / `K` | Vault | Explosive two-hand dive-vault catapulting across wide waterfall chasms |
+| 4 | **Reverse Vault** (*Whirlwind Vault*) | `4` / `R` | Vault | 360° vertical-axis spin delivering towering lift onto high elevated stone balconies |
+| 5 | **Gainer** (*Moon-Kick Arc*) | `5` / `G` | Trick | Forward-soaring moon-kick backflip carving a blazing amber arc across sunlit gorges |
+| 6 | **Cork** (*Solar Helix*) | `6` / `C` | Trick | Master off-axis twisting corkscrew trailing a twin jade-gold solar helix at peak flow |
+| 7 | **Thief Vault** (*Phantom Stride*) | `7` / `T` | Vault | Razor-low legs-first speed hurdle skimming under low stone lintels at full pace |
 
 ---
 
@@ -63,14 +57,12 @@ A true **3D Three.js WebGL** **Assassin's Creed × Jungle Parkour** platformer s
 # Install dependencies (three, esbuild)
 npm install
 
-# Validate all 3D sequences (flush placement & 3D BFS reachability)
+# Validate all 3D chapters (0 backflip, flush placement, low lintel check & parkour BFS reachability)
 npm run validate:levels
 
 # Build GitHub Pages bundle (assets/bundle.js + assets/styles.css) and 100% offline dist/babuino-creed-3d.html
 node scripts/build.js
 
-# Run automated Node verification (syntax, levels, all 8 moves, vault bonuses, dual cameras, Eagle Vision, Leap of Faith, joystick, bundle checks)
+# Run automated Node verification
 node tests/verify.mjs
 ```
-
-Serve the repository root over any local static HTTP server to run `index.html`, or open `dist/babuino-creed-3d.html` directly offline in any WebGL-capable browser.

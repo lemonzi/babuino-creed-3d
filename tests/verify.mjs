@@ -13,6 +13,7 @@ const SRC_DIR = path.join(ROOT, 'src');
 const ASSETS_BUNDLE = path.join(ROOT, 'assets', 'bundle.js');
 const ASSETS_CSS = path.join(ROOT, 'assets', 'styles.css');
 const INDEX_HTML = path.join(ROOT, 'index.html');
+const SW_JS = path.join(ROOT, 'sw.js');
 const DIST_HTML = path.join(ROOT, 'dist', 'babuino-creed-3d.html');
 
 const JS_FILES = [
@@ -29,8 +30,7 @@ const JS_FILES = [
   'main.js'
 ];
 
-const ALL_8_MOVES = [
-  'backflip',
+const ALL_7_MOVES = [
   'frontflip',
   'sideflip',
   'kong',
@@ -89,14 +89,18 @@ function assertFiniteVec3(v, label) {
   assert.ok(Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z), `${label} has non-finite values: (${v.x}, ${v.y}, ${v.z})`);
 }
 
-console.log('\n=== Creed of the Canopy 3D: Babuino — Automated Verification ===\n');
+console.log('\n=== Canopy Runner: Babuino 3D v2.0 — Automated Verification ===\n');
 
-// 1. Syntax check all 11 src/*.js files
-await test('All 11 src/*.js modules exist and pass node --check', () => {
+// 1. Syntax check all 11 src/*.js files + zero active backflip move + zero ShaderMaterial
+await test('All 11 src/*.js modules pass node --check, contain 0 backflip move defs & 0 ShaderMaterial', () => {
+  const activeBackflipRe = /\bbackflip\s*:|case\s+['"]backflip['"]|['"]backflip['"]\s*:/i;
   for (const file of JS_FILES) {
     const full = path.join(SRC_DIR, file);
     assert.ok(fs.existsSync(full), `Missing file: src/${file}`);
     execFileSync(process.execPath, ['--check', full], { stdio: 'pipe' });
+    const src = fs.readFileSync(full, 'utf8');
+    assert.ok(!activeBackflipRe.test(src), `Found forbidden active 'backflip' move definition/case in src/${file}`);
+    assert.ok(!/new\s+THREE\.ShaderMaterial\b/.test(src), `Found ShaderMaterial in src/${file} (unsafe on Pixel/Android Mali/PowerVR)`);
   }
 });
 
@@ -111,7 +115,7 @@ const audioMod = await import('../src/audio.js');
 const vfxMod = await import('../src/vfx3d.js');
 
 const { CFG, MOVES, MOVE_ORDER, KEY_TO_MOVE, PALETTES } = configMod;
-const { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText } = i18nMod;
+const { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText, getLoreWhisper } = i18nMod;
 const { LEVELS, cloneLevel, validateLevels } = levelsMod;
 const { Engine3D } = engineMod;
 const { BaboonRig3D } = baboonMod;
@@ -119,23 +123,26 @@ const { BaboonSprites } = spritesMod;
 const { AudioEngine } = audioMod;
 const { VFX3D } = vfxMod;
 
-// 3. Config contract
-await test('config.js defines CFG, all 8 MOVES, KEY_TO_MOVE, and 4 PALETTES', () => {
+// 3. Config contract (7 moves, tightened bounding box constants)
+await test('config.js defines CFG, 7 MOVES (1-7), KEY_TO_MOVE, tightened bounds & 4 PALETTES', () => {
   assert.ok(CFG && CFG.GRAVITY > 0 && CFG.VAULT_RANGE > 0, 'Invalid CFG');
-  assert.deepEqual(Array.from(MOVE_ORDER), ALL_8_MOVES);
+  assert.ok(CFG.PLAYER_RADIUS <= 0.42, `Expected tightened PLAYER_RADIUS <= 0.42, got ${CFG.PLAYER_RADIUS}`);
+  assert.ok(CFG.HAZARD_SHRINK >= 0.2, `Expected player-favorable HAZARD_SHRINK >= 0.2, got ${CFG.HAZARD_SHRINK}`);
+  assert.ok(CFG.VICTORY_SALUTE_DURATION >= 2.0, `Expected VICTORY_SALUTE_DURATION >= 2.0, got ${CFG.VICTORY_SALUTE_DURATION}`);
+  assert.deepEqual(Array.from(MOVE_ORDER), ALL_7_MOVES);
+  assert.equal(MOVES.backflip, undefined, 'MOVES.backflip must not exist');
 
   const expectedKeys = {
-    backflip: ['1', 'Q'],
-    frontflip: ['2', 'Z'],
-    sideflip: ['3', 'X'],
-    kong: ['4', 'K'],
-    reverse: ['5', 'R'],
-    gainer: ['6', 'G'],
-    cork: ['7', 'C'],
-    thief: ['8', 'T']
+    frontflip: ['1', 'Z'],
+    sideflip: ['2', 'X'],
+    kong: ['3', 'K'],
+    reverse: ['4', 'R'],
+    gainer: ['5', 'G'],
+    cork: ['6', 'C'],
+    thief: ['7', 'T']
   };
 
-  for (const id of ALL_8_MOVES) {
+  for (const id of ALL_7_MOVES) {
     const m = MOVES[id];
     assert.ok(m, `Missing move: ${id}`);
     assert.equal(m.id, id);
@@ -153,44 +160,95 @@ await test('config.js defines CFG, all 8 MOVES, KEY_TO_MOVE, and 4 PALETTES', ()
   }
 });
 
-// 4. Levels & physics reachability validation
-await test('levels.js has 3 sequences and validateLevels().ok === true', () => {
-  assert.equal(LEVELS.length, 3, 'Expected 3 sequences');
+// 4. Levels, progressive shrines, crumbling slabs, low lintels & parkour-only reachability
+await test('levels.js has 3 chapters, validateLevels().ok === true, 7 shrines, lintels & crumbling slabs', () => {
+  assert.equal(LEVELS.length, 3, 'Expected 3 chapters');
   const res = validateLevels();
   assert.ok(res && res.ok === true, `validateLevels() failed: ${JSON.stringify(res && res.issues)}`);
+
+  const lv0 = cloneLevel(0);
+  assert.equal(lv0.shrines.length, 7, `Chapter I expected 7 Solar Shrines, got ${lv0.shrines.length}`);
+  assert.deepEqual(
+    lv0.shrines.map((s) => s.moveId),
+    ['kong', 'thief', 'frontflip', 'sideflip', 'reverse', 'gainer', 'cork'],
+    'Chapter I shrines teaching order mismatch'
+  );
+
   for (let i = 0; i < 3; i++) {
     const lv = cloneLevel(i);
-    assert.ok(lv.solids && lv.solids.length >= 6, `Level ${i} needs solids`);
-    assert.ok(lv.vaults && lv.vaults.length >= 3, `Level ${i} needs vaults`);
-    assert.ok(lv.relics && lv.relics.length >= 5, `Level ${i} needs relics`);
-    assert.ok(lv.viewpoint, `Level ${i} missing viewpoint`);
+    assert.ok(lv.solids && lv.solids.length >= 6, `Chapter ${i} needs solids`);
+    assert.ok(lv.vaults && lv.vaults.length >= 3, `Chapter ${i} needs vaults`);
+    assert.ok(lv.relics && lv.relics.length >= 5, `Chapter ${i} needs talismans`);
+    assert.ok(lv.crumblePlatforms && lv.crumblePlatforms.length >= 1, `Chapter ${i} needs crumbling slabs`);
+    assert.ok(lv.lintels && lv.lintels.length >= 1, `Chapter ${i} needs low arch lintels`);
+    assert.ok(lv.viewpoint, `Chapter ${i} missing Sky Perch viewpoint`);
   }
 });
 
-// 5. All 3 levels load & settle cleanly in Engine3D
-await test('All 3 sequences load cleanly in Engine3D and settle grounded on spawn solid', () => {
+// 5. All 3 chapters load & settle cleanly in Engine3D
+await test('All 3 chapters load cleanly in Engine3D and settle grounded on spawn solid', () => {
   const engine = new Engine3D({ onEvent: () => {} });
   for (let i = 0; i < 3; i++) {
     engine.loadLevel(i);
     for (let f = 0; f < 12; f++) engine.update(1 / 60);
     const st = engine.getState();
     assert.equal(st.levelIndex, i);
-    assert.ok(st.player, `Level ${i} missing player`);
-    assert.ok(st.player.grounded, `Level ${i} player not grounded after spawn`);
-    assertFiniteVec3(st.player, `Level ${i} player pos`);
-    assertFiniteVec3(st.camera.pos, `Level ${i} camera pos`);
-    assertFiniteVec3(st.camera.lookAt, `Level ${i} camera lookAt`);
+    assert.ok(st.player, `Chapter ${i} missing player`);
+    assert.ok(st.player.grounded, `Chapter ${i} player not grounded after spawn`);
+    assertFiniteVec3(st.player, `Chapter ${i} player pos`);
+    assertFiniteVec3(st.camera.pos, `Chapter ${i} camera pos`);
+    assertFiniteVec3(st.camera.lookAt, `Chapter ${i} camera lookAt`);
   }
 });
 
-// 6. All 8 3D parkour moves trigger cleanly
-await test('All 8 3D parkour moves mutate 3D velocity, state, score, and mastery', () => {
-  for (const moveId of ALL_8_MOVES) {
+// 6. Progressive Shrine unlock & Free-Run toggle
+await test('Chapter I progressively unlocks moves at Solar Shrines; Chapters II/III & setUnlockAll unlock all 7', () => {
+  const events = [];
+  const engine = new Engine3D({ onEvent: (type, payload) => events.push({ type, payload }) });
+  engine.loadLevel(0);
+  for (let f = 0; f < 6; f++) engine.update(1 / 60);
+
+  // Cork should be locked initially in Chapter I
+  assert.equal(engine.isMoveUnlocked('cork'), false, 'cork should start locked in Chapter I');
+  const blocked = engine.triggerMove('cork');
+  assert.equal(blocked, false, 'Triggering locked move should return false');
+  assert.ok(events.some((e) => e.type === 'move_locked'), 'Expected move_locked event for locked move');
+
+  // Move baboon onto the Thief shrine to unlock it
+  const st0 = engine.getState();
+  const thiefShrine = st0.level.shrines.find((s) => s.moveId === 'thief');
+  assert.ok(thiefShrine, 'Missing thief shrine');
+  st0.player.x = thiefShrine.x;
+  st0.player.y = thiefShrine.y;
+  st0.player.z = thiefShrine.z;
+  engine.update(1 / 60);
+
+  assert.equal(engine.isMoveUnlocked('thief'), true, 'thief should unlock upon reaching its Shrine');
+  assert.ok(events.some((e) => e.type === 'unlock_move' && e.payload.moveId === 'thief'), 'Expected unlock_move event for thief');
+
+  // Free-Run toggle unlocks all 7
+  engine.setUnlockAll(true);
+  for (const id of ALL_7_MOVES) {
+    assert.equal(engine.isMoveUnlocked(id), true, `setUnlockAll(true) failed to unlock ${id}`);
+  }
+  engine.setUnlockAll(false);
+
+  // Chapter II auto-unlocks all 7
+  engine.loadLevel(1);
+  for (const id of ALL_7_MOVES) {
+    assert.equal(engine.isMoveUnlocked(id), true, `Chapter II should auto-unlock ${id}`);
+  }
+});
+
+// 7. All 7 3D parkour moves trigger cleanly
+await test('All 7 3D parkour moves mutate 3D velocity, state, score, and mastery', () => {
+  for (const moveId of ALL_7_MOVES) {
     const events = [];
     const engine = new Engine3D({
       onEvent: (type, payload) => events.push({ type, payload })
     });
     engine.loadLevel(0);
+    engine.setUnlockAll(true);
     for (let f = 0; f < 6; f++) engine.update(1 / 60);
 
     const scoreBefore = getScore(engine.getState());
@@ -208,7 +266,7 @@ await test('All 8 3D parkour moves mutate 3D velocity, state, score, and mastery
   }
 });
 
-// 7. 3D Vault detection & Perfect Vault bonus
+// 8. 3D Vault detection & Perfect Vault bonus
 await test('3D vault detection locks nearVault and awards Perfect Vault on kong/thief/reverse', () => {
   for (const moveId of ['kong', 'thief', 'reverse']) {
     const events = [];
@@ -216,11 +274,11 @@ await test('3D vault detection locks nearVault and awards Perfect Vault on kong/
       onEvent: (type, payload) => events.push({ type, payload })
     });
     engine.loadLevel(0);
+    engine.setUnlockAll(true);
     const st0 = engine.getState();
     const vault = st0.level.vaults[0];
-    assert.ok(vault, 'Level 0 missing vault');
+    assert.ok(vault, 'Chapter I missing vault');
 
-    // Place baboon right in front (+Z side, facing -Z) of vault flush on supporting solid
     st0.player.x = vault.x;
     st0.player.y = vault.y;
     st0.player.z = vault.z + vault.d * 0.5 + 1.1;
@@ -249,13 +307,14 @@ await test('3D vault detection locks nearVault and awards Perfect Vault on kong/
   }
 });
 
-// 8. Smart Vault contextual trigger
+// 9. Smart Vault contextual trigger
 await test('triggerSmartVault() triggers contextual vault move near a vault', () => {
   const events = [];
   const engine = new Engine3D({
     onEvent: (type, payload) => events.push({ type, payload })
   });
   engine.loadLevel(0);
+  engine.setUnlockAll(true);
   const st0 = engine.getState();
   const vault = st0.level.vaults[0];
 
@@ -275,7 +334,83 @@ await test('triggerSmartVault() triggers contextual vault move near a vault', ()
   assert.ok(['kong', 'thief', 'reverse'].includes(stAfter.player.state), `Unexpected smart vault move: ${stAfter.player.state}`);
 });
 
-// 9. Dual 3D Camera Modes & pointer orbit
+// 10. Crumbling slabs shake -> fall -> respawn lifecycle
+await test('Crumbling stone slabs tremble, drop away, and re-materialize cleanly', () => {
+  const events = [];
+  const engine = new Engine3D({ onEvent: (type, payload) => events.push({ type, payload }) });
+  engine.loadLevel(1);
+  const st = engine.getState();
+  const slab = st.level.crumblePlatforms[0];
+  assert.ok(slab, 'Chapter II missing crumblePlatforms');
+  assert.equal(slab.state, 'intact');
+
+  // Stand directly on slab
+  st.player.x = slab.x;
+  st.player.y = slab.y;
+  st.player.z = slab.z;
+  st.player.vx = 0;
+  st.player.vy = 0;
+  st.player.vz = 0;
+  st.player.grounded = true;
+
+  engine.update(1 / 60);
+  assert.equal(slab.state, 'shaking', 'Slab should enter shaking state when stepped on');
+  assert.ok(events.some((e) => e.type === 'crumble_shake'), 'Expected crumble_shake event');
+
+  // Move player safely away while stepping time through shake -> fallen -> respawn
+  const safeSolid = st.level.solids[0];
+  st.player.x = safeSolid.x;
+  st.player.y = safeSolid.y;
+  st.player.z = safeSolid.z;
+
+  for (let i = 0; i < 45; i++) engine.update(1 / 60);
+  assert.equal(slab.state, 'fallen', 'Slab should fall after CFG.CRUMBLE_SHAKE_TIME');
+  assert.ok(events.some((e) => e.type === 'crumble_fall'), 'Expected crumble_fall event');
+
+  for (let i = 0; i < 175; i++) engine.update(1 / 60);
+  assert.equal(slab.state, 'intact', 'Slab should respawn back to intact after CFG.CRUMBLE_RESPAWN_TIME');
+});
+
+// 11. Shrunk hazard hitboxes + Desync dissolve + Falling severity ramp
+await test('Shrunk hazard hitboxes spare outer graze, core hit triggers desync dissolve, and freefall ramps fallSeverity', () => {
+  const events = [];
+  const engine = new Engine3D({ onEvent: (type, payload) => events.push({ type, payload }) });
+  engine.loadLevel(0);
+  const st = engine.getState();
+  const haz = st.level.hazards[0];
+  assert.ok(haz, 'Chapter I missing hazard');
+
+  // Outer graze near tip of hazard should NOT hit due to 24% inward shrink
+  st.player.x = haz.x + haz.w * 0.48 + CFG.PLAYER_RADIUS * 0.9;
+  st.player.y = haz.y;
+  st.player.z = haz.z;
+  st.player.grounded = true;
+  engine.update(1 / 60);
+  assert.notEqual(engine.getState().player.state, 'desync', 'Outer hazard graze should not trigger desync');
+
+  // Direct core hit triggers desync dissolve
+  st.player.x = haz.x;
+  st.player.y = haz.y;
+  st.player.z = haz.z;
+  engine.update(1 / 60);
+  assert.equal(engine.getState().player.state, 'desync', 'Direct hazard center hit should enter desync state');
+  assert.ok(engine.getState().player.desyncTimer > 0, 'Expected desyncTimer > 0 during dissolve');
+  assert.ok(events.some((e) => e.type === 'desync'), 'Expected desync event');
+
+  // Complete dissolve and test freefall severity ramp
+  for (let i = 0; i < 50; i++) engine.update(1 / 60);
+  const p = engine.getState().player;
+  p.x = 50; // open sky away from platforms
+  p.y = 12;
+  p.z = -10;
+  p.vy = -1;
+  p.grounded = false;
+  for (let i = 0; i < 42; i++) engine.update(1 / 60);
+  assert.ok(p.fallTime > 0.4, `Expected fallTime > 0.4, got ${p.fallTime}`);
+  assert.ok(p.fallSeverity > 0.35, `Expected fallSeverity > 0.35, got ${p.fallSeverity}`);
+});
+
+// 12. Dual 3D Camera Modes & pointer orbit
 await test('Dual 3D camera modes (chase <-> side) toggle cleanly and addCameraOrbit works', () => {
   const events = [];
   const engine = new Engine3D({
@@ -303,8 +438,8 @@ await test('Dual 3D camera modes (chase <-> side) toggle cleanly and addCameraOr
   assert.equal(engine.getState().cameraMode, 'chase');
 });
 
-// 10. Eagle Vision smooth interpolation
-await test('Eagle Vision toggles on/off and smoothly interpolates 0 -> 1 -> 0', () => {
+// 13. Canopy Sight (Eagle Vision) smooth interpolation
+await test('Canopy Sight toggles on/off and smoothly interpolates 0 -> 1 -> 0', () => {
   const events = [];
   const engine = new Engine3D({
     onEvent: (type, payload) => events.push({ type, payload })
@@ -314,16 +449,16 @@ await test('Eagle Vision toggles on/off and smoothly interpolates 0 -> 1 -> 0', 
   assert.equal(getEagleVision(engine.getState()), 0);
   engine.toggleEagleVision();
   for (let i = 0; i < 30; i++) engine.update(1 / 60);
-  assert.ok(getEagleVision(engine.getState()) > 0.85, `Eagle Vision did not ramp up (got ${getEagleVision(engine.getState())})`);
+  assert.ok(getEagleVision(engine.getState()) > 0.85, `Canopy Sight did not ramp up (got ${getEagleVision(engine.getState())})`);
 
   engine.toggleEagleVision();
   for (let i = 0; i < 30; i++) engine.update(1 / 60);
-  assert.ok(getEagleVision(engine.getState()) < 0.15, `Eagle Vision did not ramp down (got ${getEagleVision(engine.getState())})`);
+  assert.ok(getEagleVision(engine.getState()) < 0.15, `Canopy Sight did not ramp down (got ${getEagleVision(engine.getState())})`);
   assert.ok(events.filter((e) => e.type === 'eagle_vision').length >= 2, 'Expected 2 eagle_vision events');
 });
 
-// 11. Viewpoint Sync + 360 orbit + Leap of Faith into Hay Bed
-await test('Viewpoint Synchronization & Leap of Faith into Hay Bed completes sequence', () => {
+// 14. Sky Perch Summit Call + 360 orbit + Canopy Plunge -> Hay Land -> 2.2s victory_salute -> level_complete
+await test('Sky Perch Summit Call, Canopy Plunge, 2.2s victory_salute hero-orbit & chapter completion', () => {
   const events = [];
   const engine = new Engine3D({
     onEvent: (type, payload) => events.push({ type, payload })
@@ -331,9 +466,8 @@ await test('Viewpoint Synchronization & Leap of Faith into Hay Bed completes seq
   engine.loadLevel(0);
   const st0 = engine.getState();
   const vp = st0.level.viewpoint;
-  assert.ok(vp, 'Level 0 missing viewpoint');
+  assert.ok(vp, 'Chapter I missing viewpoint');
 
-  // Position baboon on the Eagle Perch
   st0.player.x = vp.x;
   st0.player.y = vp.y;
   st0.player.z = vp.perchZ != null ? vp.perchZ : vp.z;
@@ -350,7 +484,6 @@ await test('Viewpoint Synchronization & Leap of Faith into Hay Bed completes seq
   assert.ok(events.some((e) => e.type === 'synchronize'), 'triggerSynchronize() did not emit synchronize');
   assert.ok(events.some((e) => e.type === 'doves'), 'triggerSynchronize() did not emit doves');
 
-  // Step through 2.6s 360-degree camera orbit & verify camera sweeps around perch
   let minCamX = Infinity;
   let maxCamX = -Infinity;
   for (let i = 0; i < 168; i++) {
@@ -359,98 +492,106 @@ await test('Viewpoint Synchronization & Leap of Faith into Hay Bed completes seq
     if (camPos.x < minCamX) minCamX = camPos.x;
     if (camPos.x > maxCamX) maxCamX = camPos.x;
   }
-  assert.ok(maxCamX - minCamX > 6, `Viewpoint sync camera did not orbit 360° (spanX=${(maxCamX - minCamX).toFixed(2)})`);
+  assert.ok(maxCamX - minCamX > 6, `Summit Call camera did not orbit 360° (spanX=${(maxCamX - minCamX).toFixed(2)})`);
 
-  // Leap forward (-Z) off the perch toward the Hay Bed
+  // Leap forward (-Z) off the Sky Perch toward the flower-moss landing bed
   engine.setInput('forward', true);
   engine.setInput('jump', true);
   for (let i = 0; i < 10; i++) engine.update(1 / 60);
   engine.setInput('jump', false);
 
-  for (let i = 0; i < 280; i++) {
+  let sawVictorySalute = false;
+  for (let i = 0; i < 420; i++) {
     engine.update(1 / 60);
+    if (engine.getState().player.state === 'victory_salute') sawVictorySalute = true;
     if (events.some((e) => e.type === 'level_complete')) break;
   }
 
   assert.ok(events.some((e) => e.type === 'leap_of_faith'), `Expected leap_of_faith (got: ${events.map((e) => e.type).join(', ')})`);
-  assert.ok(events.some((e) => e.type === 'hay_land'), `Expected hay_land (got: ${events.map((e) => e.type).join(', ')})`);
-  assert.ok(events.some((e) => e.type === 'level_complete'), `Expected level_complete (got: ${events.map((e) => e.type).join(', ')})`);
+  assert.ok(events.some((e) => e.type === 'hay_land'), `Expected hay_land`);
+  assert.ok(sawVictorySalute || events.some((e) => e.type === 'victory_salute'), 'Expected victory_salute cinematic beat before level_complete');
+  assert.ok(events.some((e) => e.type === 'level_complete'), 'Expected level_complete after victory_salute');
 });
 
-// 12. BaboonRig3D & VFX3D headless Three.js integrity (zero NaNs across all states)
-await test('BaboonRig3D & VFX3D run all 8 moves in Three.js without NaNs', () => {
-  const scene = new THREE.Scene();
-  const rig = new BaboonRig3D();
-  assert.ok(rig.group instanceof THREE.Object3D, 'rig.group missing');
-  assert.ok(rig.worldClothGroup instanceof THREE.Object3D, 'rig.worldClothGroup missing');
-  scene.add(rig.group);
-  scene.add(rig.worldClothGroup);
+// 15. BaboonRig3D (Desktop & Mobile fast-path) & VFX3D headless Three.js integrity
+await test('BaboonRig3D (desktop & mobile) & VFX3D run all 7 moves + fall/desync/salute without NaNs', () => {
+  for (const isMobile of [false, true]) {
+    const scene = new THREE.Scene();
+    const rig = new BaboonRig3D({ isMobile });
+    assert.ok(rig.group instanceof THREE.Object3D, 'rig.group missing');
+    assert.ok(rig.worldClothGroup instanceof THREE.Object3D, 'rig.worldClothGroup missing');
+    scene.add(rig.group);
+    scene.add(rig.worldClothGroup);
 
-  const vfx = new VFX3D(scene);
-  rig.reset(0, 2, -5);
+    const vfx = new VFX3D(scene);
+    rig.reset(0, 2, -5);
 
-  const states = ['idle', 'run', 'sprint', 'jump', 'fall', 'synchronize', 'leap_of_faith', 'hay_land', ...ALL_8_MOVES];
-  let t = 0;
-  for (const stateName of states) {
-    for (let step = 0; step <= 4; step++) {
-      t += 1 / 60;
-      const p = {
-        x: 0,
-        y: 2 + Math.sin(step),
-        z: -5 - t * 4,
-        vx: 0,
-        vy: 3,
-        vz: -8,
-        yaw: 0,
-        grounded: stateName === 'idle' || stateName === 'run' || stateName === 'sprint',
-        state: stateName,
-        moveProgress: step / 4,
-        moveTimer: 0.5,
-        perfectVault: stateName === 'kong',
-        vaultAnchor: null,
-        runCycle: t * 9,
-        squashX: 1,
-        squashY: 1,
-        speedRatio: 0.8,
-        invulnTimer: 0
-      };
-      rig.update(p, 1 / 60, t, stateName === 'cork' ? 1 : 0);
-      const anchors = rig.getAnchorPoints();
-      assertFiniteVec3(anchors.chest, `${stateName} chest`);
-      assertFiniteVec3(anchors.handL, `${stateName} handL`);
-      assertFiniteVec3(anchors.handR, `${stateName} handR`);
-      assertFiniteVec3(anchors.footL, `${stateName} footL`);
-      assertFiniteVec3(anchors.footR, `${stateName} footR`);
-      assertFiniteVec3(anchors.sashTip, `${stateName} sashTip`);
-      if (ALL_8_MOVES.includes(stateName)) {
-        vfx.emitTrail(anchors, p, stateName);
+    const states = ['idle', 'run', 'sprint', 'jump', 'fall', 'desync', 'synchronize', 'leap_of_faith', 'hay_land', 'victory_salute', ...ALL_7_MOVES];
+    let tNow = 0;
+    for (const stateName of states) {
+      for (let step = 0; step <= 4; step++) {
+        tNow += 1 / 60;
+        const p = {
+          x: 0,
+          y: 2 + Math.sin(step),
+          z: -5 - tNow * 4,
+          vx: 0,
+          vy: stateName === 'fall' ? -18 : 3,
+          vz: -8,
+          yaw: 0,
+          grounded: stateName === 'idle' || stateName === 'run' || stateName === 'sprint' || stateName === 'victory_salute',
+          state: stateName,
+          moveProgress: step / 4,
+          moveTimer: 0.5,
+          fallTime: stateName === 'fall' ? 0.8 : 0,
+          fallSeverity: stateName === 'fall' ? 0.85 : 0,
+          desyncTimer: stateName === 'desync' ? 0.35 : 0,
+          perfectVault: stateName === 'kong',
+          vaultAnchor: null,
+          runCycle: tNow * 9,
+          squashX: 1,
+          squashY: 1,
+          speedRatio: 0.8,
+          invulnTimer: 0
+        };
+        rig.update(p, 1 / 60, tNow, stateName === 'cork' ? 1 : 0);
+        const anchors = rig.getAnchorPoints();
+        assertFiniteVec3(anchors.chest, `${stateName} chest`);
+        assertFiniteVec3(anchors.handL, `${stateName} handL`);
+        assertFiniteVec3(anchors.handR, `${stateName} handR`);
+        assertFiniteVec3(anchors.footL, `${stateName} footL`);
+        assertFiniteVec3(anchors.footR, `${stateName} footR`);
+        assertFiniteVec3(anchors.sashTip, `${stateName} sashTip`);
+        if (ALL_7_MOVES.includes(stateName)) {
+          vfx.emitTrail(anchors, p, stateName);
+        }
+        vfx.update(1 / 60, tNow, p, 0);
       }
-      vfx.update(1 / 60, t, p, 0);
     }
+    vfx.emitMoveBurst(new THREE.Vector3(0, 2, -10), 'cork', true);
+    vfx.emitDoves(new THREE.Vector3(0, 5, -10), 8);
+    vfx.emitSyncWave(new THREE.Vector3(0, 5, -10));
+    vfx.emitRelicPickup(new THREE.Vector3(0, 3, -10));
+    vfx.emitUnlockWave(new THREE.Vector3(0, 3, -10));
+    vfx.emitDesyncShards(new THREE.Vector3(0, 3, -10));
+    vfx.emitFallWind(new THREE.Vector3(0, 3, -10), 0.85);
+    vfx.emitDust(new THREE.Vector3(0, 2, -10), 6);
+    vfx.emitLeaves(new THREE.Vector3(0, 2, -10), 12);
+    vfx.update(1 / 60, tNow + 0.02, { x: 0, y: 2, z: -10 }, 0);
   }
-  vfx.emitMoveBurst(new THREE.Vector3(0, 2, -10), 'cork', true);
-  vfx.emitDoves(new THREE.Vector3(0, 5, -10), 8);
-  vfx.emitSyncWave(new THREE.Vector3(0, 5, -10));
-  vfx.emitRelicPickup(new THREE.Vector3(0, 3, -10));
-  vfx.emitDust(new THREE.Vector3(0, 2, -10), 6);
-  vfx.emitLeaves(new THREE.Vector3(0, 2, -10), 12);
-  vfx.update(1 / 60, t + 0.02, { x: 0, y: 2, z: -10 }, 0);
 });
 
-// 13. BaboonSprites zero-emoji inline SVGs
-await test('BaboonSprites provides valid inline SVG icons with zero emojis', () => {
+// 16. BaboonSprites & AudioEngine headless safety
+await test('BaboonSprites & AudioEngine support all 7 moves + v2.0 chimes cleanly in headless Node', () => {
   assert.ok(BaboonSprites, 'BaboonSprites missing');
-  for (const id of ALL_8_MOVES) {
+  for (const id of ALL_7_MOVES) {
     const svg = BaboonSprites.getMoveIconSvg(id);
     assert.ok(typeof svg === 'string' && svg.includes('<svg'), `Invalid SVG for ${id}`);
   }
   assert.ok(BaboonSprites.getCrestSvg().includes('<svg'), 'Invalid Crest SVG');
-  assert.ok(BaboonSprites.getFeatherSvg().includes('<svg'), 'Invalid Feather SVG');
-  assert.ok(BaboonSprites.getEagleSvg().includes('<svg'), 'Invalid Eagle SVG');
-});
+  assert.ok(BaboonSprites.getFeatherSvg().includes('<svg'), 'Invalid Talisman SVG');
+  assert.ok(BaboonSprites.getEagleSvg().includes('<svg'), 'Invalid Canopy Sight SVG');
 
-// 14. AudioEngine headless safety
-await test('AudioEngine runs safely without AudioContext in headless Node', () => {
   const audio = new AudioEngine();
   audio.unlock();
   audio.startAmbience('dawn');
@@ -458,51 +599,55 @@ await test('AudioEngine runs safely without AudioContext in headless Node', () =
   audio.playJump();
   audio.playLand(true);
   audio.playStep();
-  for (const id of ALL_8_MOVES) audio.playMove(id, true);
+  for (const id of ALL_7_MOVES) audio.playMove(id, true);
   audio.playRelic();
+  audio.playCheckpoint();
   audio.playEagleVision(true);
   audio.playSynchronize();
   audio.playLeapOfFaith();
   audio.playHayLand();
   audio.playDesync();
+  audio.playUnlock();
+  audio.playVictoryChord();
+  audio.playLoreWhisper();
+  audio.playCrumble();
   audio.toggleMute();
   assert.equal(typeof audio.isMuted(), 'boolean');
 });
 
-// 14b. Virtual 360-degree analog joystick integration
+// 17. Virtual 360-degree analog joystick integration
 await test('Engine3D.setJoystick(nx, ny) drives continuous 3D movement & respects deadzone', () => {
   const engine = new Engine3D({ onEvent: () => {} });
   engine.loadLevel(0);
+  engine.setUnlockAll(true);
   for (let i = 0; i < 6; i++) engine.update(1 / 60);
   const startZ = engine.getState().player.z;
 
-  // Deadzone should keep player stationary
   engine.setJoystick(0.03, -0.03);
   for (let i = 0; i < 6; i++) engine.update(1 / 60);
   assert.ok(Math.abs(engine.getState().player.vz) < 0.25, 'Deadzone should not accelerate player');
 
-  // Pushing joystick forward (ny = -1) moves forward along -Z
   engine.setJoystick(0, -1);
   for (let i = 0; i < 20; i++) engine.update(1 / 60);
   const afterFwd = engine.getState().player;
   assert.ok(afterFwd.z < startZ - 1.0, `Expected forward -Z motion (startZ=${startZ}, afterZ=${afterFwd.z})`);
   assert.ok(afterFwd.vz < -2.0, `Expected negative vz while pushing forward (vz=${afterFwd.vz})`);
 
-  // Triggering a parkour move while joystick stays held does not zero joystick
   engine.triggerMove('kong');
   engine.update(1 / 60);
   assert.equal(engine.getState().player.state, 'kong');
   engine.setJoystick(0, 0);
 });
 
-// 14c. Internationalization (EN / CA / ES) completeness, zero emojis, interpolation & subscribers
-await test('i18n.js supports EN/CA/ES with full key parity, zero emojis, moves/levels & live subscribers', () => {
+// 18. Internationalization (EN / CA / ES) completeness, zero emojis, zero AC jargon, 7 moves & 3-act Girona lore
+await test('i18n.js supports EN/CA/ES with key parity, zero emojis, zero AC jargon, 7 moves & 3-act lore', () => {
   assert.ok(I18N && Array.isArray(I18N.SUPPORTED), 'I18N.SUPPORTED missing');
   assert.deepEqual(Array.from(I18N.SUPPORTED), ['en', 'ca', 'es']);
 
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const acJargonRe = /\b(assassin|assassí|asesino|animus|templar|templer|templario|brotherhood|germandat|hermandad|creed|credo)\b/i;
   const enKeys = Object.keys(I18N.STRINGS.en).sort();
-  assert.ok(enKeys.length >= 60, `Expected >= 60 translation keys, got ${enKeys.length}`);
+  assert.ok(enKeys.length >= 80, `Expected >= 80 translation keys, got ${enKeys.length}`);
 
   for (const lang of ['en', 'ca', 'es']) {
     const dict = I18N.STRINGS[lang];
@@ -510,6 +655,7 @@ await test('i18n.js supports EN/CA/ES with full key parity, zero emojis, moves/l
     for (const k of enKeys) {
       assert.ok(typeof dict[k] === 'string' && dict[k].trim().length > 0, `Empty translation ${lang}.${k}`);
       assert.ok(!emojiRe.test(dict[k]), `Emoji found in ${lang}.${k}: ${dict[k]}`);
+      assert.ok(!acJargonRe.test(dict[k]), `AC jargon found in ${lang}.${k}: ${dict[k]}`);
     }
   }
 
@@ -518,33 +664,30 @@ await test('i18n.js supports EN/CA/ES with full key parity, zero emojis, moves/l
 
   setLang('ca');
   assert.equal(getLang(), 'ca');
-  assert.equal(t('title.main'), 'EL CREDO DEL DOSSEL 3D');
-  assert.equal(t('callout.leapTitle'), 'SALT DE FE');
-  assert.equal(t('callout.leapSub'), 'Res és veritat · Tot està permès');
-  assert.equal(t('title.enterAnimus'), "ENTRAR A L'ANIMUS 3D");
-  assert.equal(t('title.installApp'), 'INSTAL·LAR APP');
-  assert.equal(t('hud.movesCount', { done: 5, total: 8 }), '5/8 MOVS');
+  assert.equal(t('title.main'), 'CORREDOR DEL DOSSEL: BABUÍ');
+  assert.equal(t('title.subtitle'), 'RUÏNES DELS QUATRE RIUS');
+  assert.equal(t('callout.leapTitle'), 'SALT DEL DOSSEL');
+  assert.equal(t('title.enterAnimus'), 'INICIAR LA CURSA');
+  assert.equal(t('hud.movesCount', { done: 5, total: 7 }), '5/7 MOVS');
 
   setLang('es');
   assert.equal(getLang(), 'es');
-  assert.equal(t('title.main'), 'EL CREDO DEL DOSEL 3D');
-  assert.equal(t('callout.leapTitle'), 'SALTO DE FE');
-  assert.equal(t('callout.leapSub'), 'Nada es verdad · Todo está permitido');
-  assert.equal(t('title.enterAnimus'), 'ENTRAR EN EL ANIMUS 3D');
-  assert.equal(t('title.installApp'), 'INSTALAR APP');
+  assert.equal(t('title.main'), 'CORREDOR DEL DOSEL: BABUINO');
+  assert.equal(t('title.subtitle'), 'RUINAS DE LOS CUATRO RÍOS');
+  assert.equal(t('callout.leapTitle'), 'SALTO DEL DOSEL');
+  assert.equal(t('title.enterAnimus'), 'INICIAR LA CARRERA');
 
   setLang('en');
   assert.equal(getLang(), 'en');
-  assert.equal(t('title.main'), 'CREED OF THE CANOPY 3D');
-  assert.equal(t('callout.leapTitle'), 'LEAP OF FAITH');
-  assert.equal(t('callout.leapSub'), 'Nothing is true · Everything is permitted');
+  assert.equal(t('title.main'), 'CANOPY RUNNER: BABUINO');
+  assert.equal(t('title.subtitle'), 'RUINS OF THE FOUR RIVERS');
+  assert.equal(t('callout.leapTitle'), 'CANOPY PLUNGE');
+  assert.equal(t('title.enterAnimus'), 'BEGIN THE RUN');
 
-  assert.ok(events.includes('ca') && events.includes('es') && events.includes('en'), `Expected lang change notifications, got ${JSON.stringify(events)}`);
+  assert.ok(events.includes('ca') && events.includes('es') && events.includes('en'), `Expected lang change notifications`);
   unsub();
 
-  // Verify all 8 moves & 3 sequences across all 3 languages (universal move names preserved)
   const expectedShort = {
-    backflip: 'Backflip',
     frontflip: 'Front Flip',
     sideflip: 'Side Flip',
     kong: 'Kong',
@@ -555,34 +698,44 @@ await test('i18n.js supports EN/CA/ES with full key parity, zero emojis, moves/l
   };
   for (const lang of ['en', 'ca', 'es']) {
     setLang(lang);
-    for (const id of ALL_8_MOVES) {
+    assert.equal(Object.keys(I18N.MOVE_TEXT[lang]).length, 7, `Expected 7 moves in MOVE_TEXT.${lang}`);
+    for (const id of ALL_7_MOVES) {
       const m = getMoveText(id);
       assert.equal(m.shortName, expectedShort[id], `Universal move name changed for ${lang}.${id}`);
-      assert.ok(m.creedTitle && m.description, `Missing move metadata for ${lang}.${id}`);
-      assert.ok(!emojiRe.test(m.creedTitle) && !emojiRe.test(m.description), `Emoji found in move ${lang}.${id}`);
+      assert.ok(m.creedTitle && m.description && m.tutorialTip, `Missing move metadata/tutorialTip for ${lang}.${id}`);
+      assert.ok(!emojiRe.test(m.tutorialTip) && !acJargonRe.test(m.description), `Invalid text in move ${lang}.${id}`);
     }
     for (let i = 0; i < 3; i++) {
       const lv = getLevelText(i);
-      assert.ok(lv.name && lv.subtitle && lv.cardTitle && lv.hudLabel && lv.seqBadge, `Missing level text ${lang}[${i}]`);
-      assert.ok(!emojiRe.test(lv.name) && !emojiRe.test(lv.subtitle), `Emoji found in level ${lang}[${i}]`);
+      assert.ok(lv.name && lv.subtitle && lv.cardTitle && lv.hudLabel && lv.seqBadge && lv.actBadge, `Missing chapter text ${lang}[${i}]`);
+      assert.ok(Array.isArray(lv.briefLines) && lv.briefLines.length === 3, `Expected 3 briefLines for ${lang}[${i}]`);
+      assert.ok(lv.epilogueQuote && lv.epilogueTitle && lv.epilogueBody, `Missing epilogue for ${lang}[${i}]`);
+      assert.ok(Array.isArray(lv.loreWhispers) && lv.loreWhispers.length >= 3, `Expected >= 3 loreWhispers for ${lang}[${i}]`);
+      assert.ok(getLoreWhisper(i, `seq${i + 1}_lore_2`).length > 10, `getLoreWhisper failed for ${lang}[${i}]`);
+      assert.ok(!acJargonRe.test(lv.epilogueBody) && !acJargonRe.test(lv.briefLines.join(' ')), `AC jargon found in ${lang}[${i}] lore`);
     }
   }
   setLang('en');
 });
 
-// 15. Build outputs verification (if built)
+// 19. Build outputs & Network-First SW v4 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets & 100% offline dist/babuino-creed-3d.html are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v4 & 100% offline dist HTML are valid', () => {
+    const swSrc = fs.readFileSync(SW_JS, 'utf8');
+    assert.ok(swSrc.includes('babuino-3d-v4'), 'sw.js missing babuino-3d-v4 cache name');
+    assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
+
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css'), 'index.html missing ./assets/styles.css');
-    assert.ok(indexHtml.includes('./assets/bundle.js'), 'index.html missing ./assets/bundle.js');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=20'), 'index.html missing ./assets/styles.css?v=20');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=20'), 'index.html missing ./assets/bundle.js?v=20');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');
     assert.ok(bundleJs.length > 50_000, 'assets/bundle.js suspiciously small');
     assert.ok(bundleJs.includes('BC3D'), 'assets/bundle.js missing BC3D handle');
+    assert.ok(bundleJs.includes('CANOPY RUNNER: BABUINO'), 'assets/bundle.js missing new original title');
 
     const distHtml = fs.readFileSync(DIST_HTML, 'utf8');
     assert.ok(distHtml.includes('viewport-fit=cover'), 'dist HTML missing viewport-fit=cover');

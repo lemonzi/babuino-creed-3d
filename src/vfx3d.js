@@ -479,6 +479,10 @@ export class VFX3D {
     this.time = 0;
     this._lastMoveId = null;
     this._corkRungAccum = 0;
+    this._fallWindAccum = 0;
+    this._lastFallWindEmitTime = -999;
+    this._desyncBurstFired = false;
+    this._lastDesyncEmitTime = -999;
 
     // Procedural offline textures
     this._ribbonTex = makeRibbonTexture();
@@ -499,7 +503,7 @@ export class VFX3D {
     this._ringGeoHex = new THREE.RingGeometry(0.84, 1.0, 6);
     this._pillarGeo = new THREE.CylinderGeometry(0.45, 1.1, 22, 12, 1, true);
     this._rings = [];
-    this._initRings(28);
+    this._initRings(32);
 
     // 3. Instanced Animus Geometric Diamond Sparks (ultra-fast single draw call!)
     this._sparkMax = 260;
@@ -528,6 +532,16 @@ export class VFX3D {
     // 8. Ambient Iridescent Turquoise Morpho Butterflies wrapping around player
     this._butterflies = [];
     this._initButterflies(18);
+
+    // 9. GPU-Pooled 3D Rushing Vertical Freefall Wind-Streaks
+    this._windMax = 76;
+    this._windData = [];
+    this._initWindStreaks();
+
+    // 10. GPU-Pooled 3D Animus Cyan-Crimson Triangular Desync Fracture Shards
+    this._shardMax = 96;
+    this._shardData = [];
+    this._initDesyncShards();
   }
 
   /* ------------------------------------------------------------------------
@@ -703,16 +717,17 @@ export class VFX3D {
   }
 
   _initDoves(count) {
-    this._doveBodyGeo = new THREE.ConeGeometry(0.11, 0.44, 6);
+    // Vibrant Scarlet-and-Gold Tropical Macaws / Jungle Parrots bursting skyward on Summit Call!
+    this._doveBodyGeo = new THREE.ConeGeometry(0.115, 0.44, 6);
     this._doveBodyGeo.rotateX(Math.PI * 0.5);
-    this._doveTailGeo = new THREE.PlaneGeometry(0.22, 0.24);
+    this._doveTailGeo = new THREE.PlaneGeometry(0.18, 0.56);
     this._doveTailGeo.rotateX(-Math.PI * 0.46);
 
-    // Swept sculpted 3D wing geometry (anchored along inner edge x=0)
+    // Swept sculpted 3D macaw wing geometry (anchored along inner edge x=0)
     const wingShape = new THREE.Shape();
     wingShape.moveTo(0, 0.12);
-    wingShape.quadraticCurveTo(0.28, 0.18, 0.56, 0.04);
-    wingShape.quadraticCurveTo(0.42, -0.14, 0.16, -0.14);
+    wingShape.quadraticCurveTo(0.28, 0.20, 0.60, 0.05);
+    wingShape.quadraticCurveTo(0.44, -0.15, 0.16, -0.14);
     wingShape.lineTo(0, -0.10);
     wingShape.closePath();
     this._doveWingGeoR = new THREE.ShapeGeometry(wingShape, 4);
@@ -721,17 +736,30 @@ export class VFX3D {
     this._doveWingGeoL = this._doveWingGeoR.clone();
     this._doveWingGeoL.scale(-1, 1, 1);
 
-    this._doveMat = new THREE.MeshStandardMaterial({
-      color: 0xfefcf5,
-      emissive: 0x3a3224,
-      emissiveIntensity: 0.35,
-      roughness: 0.55,
-      metalness: 0.05,
+    // Vibrant scarlet macaw body plumage (MeshLambertMaterial for 100% Pixel/mobile GPU compatibility!)
+    this._doveMat = new THREE.MeshLambertMaterial({
+      color: 0xe83328,
+      emissive: 0x5c110a,
+      emissiveIntensity: 0.42,
       side: THREE.DoubleSide
     });
-    this._doveBeakMat = new THREE.MeshBasicMaterial({ color: 0xd49b3e });
-    this._doveBeakGeo = new THREE.ConeGeometry(0.025, 0.09, 4);
-    this._doveBeakGeo.rotateX(-Math.PI * 0.5);
+    // Sun-gold primary wing & tail flash
+    this._macawGoldMat = new THREE.MeshLambertMaterial({
+      color: 0xf7c53b,
+      emissive: 0x6e4a08,
+      emissiveIntensity: 0.45,
+      side: THREE.DoubleSide
+    });
+    // Turquoise-jade secondary feather accents
+    this._macawJadeMat = new THREE.MeshLambertMaterial({
+      color: 0x1fc4a8,
+      emissive: 0x09473d,
+      emissiveIntensity: 0.42,
+      side: THREE.DoubleSide
+    });
+    this._doveBeakMat = new THREE.MeshBasicMaterial({ color: 0x261d17 });
+    this._doveBeakGeo = new THREE.ConeGeometry(0.036, 0.11, 5);
+    this._doveBeakGeo.rotateX(-Math.PI * 0.58);
 
     for (let i = 0; i < count; i++) {
       const group = new THREE.Group();
@@ -739,21 +767,24 @@ export class VFX3D {
       group.add(body);
 
       const beak = new THREE.Mesh(this._doveBeakGeo, this._doveBeakMat);
-      beak.position.set(0, 0.01, -0.24);
+      beak.position.set(0, 0.0, -0.24);
       group.add(beak);
 
-      const tail = new THREE.Mesh(this._doveTailGeo, this._doveMat);
-      tail.position.set(0, 0.01, 0.24);
+      // Long streaming scarlet-and-gold macaw tail plume
+      const tail = new THREE.Mesh(this._doveTailGeo, i % 2 === 0 ? this._macawGoldMat : this._doveMat);
+      tail.position.set(0, 0.01, 0.38);
       group.add(tail);
+
+      const wingMat = i % 3 === 0 ? this._macawJadeMat : this._macawGoldMat;
 
       const wingL = new THREE.Group();
       wingL.position.set(-0.04, 0.02, -0.02);
-      wingL.add(new THREE.Mesh(this._doveWingGeoL, this._doveMat));
+      wingL.add(new THREE.Mesh(this._doveWingGeoL, wingMat));
       group.add(wingL);
 
       const wingR = new THREE.Group();
       wingR.position.set(0.04, 0.02, -0.02);
-      wingR.add(new THREE.Mesh(this._doveWingGeoR, this._doveMat));
+      wingR.add(new THREE.Mesh(this._doveWingGeoR, wingMat));
       group.add(wingR);
 
       group.visible = false;
@@ -882,6 +913,80 @@ export class VFX3D {
     }
   }
 
+  _initWindStreaks() {
+    // Slender tapered 3D vertical wind-streak blade readable from Chase & Side cameras
+    this._windGeo = new THREE.CylinderGeometry(0.010, 0.028, 1.0, 5);
+    this._windMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this._windMesh = new THREE.InstancedMesh(this._windGeo, this._windMat, this._windMax);
+    this._windMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this._windMesh.frustumCulled = false;
+    this._windMesh.renderOrder = 13;
+    this._windMesh.count = 0;
+
+    for (let i = 0; i < this._windMax; i++) {
+      this._windMesh.setColorAt(i, _tmpC0.setHex(0xeef8ff));
+      this._windData.push({
+        active: false,
+        x: 0, y: 0, z: 0,
+        vx: 0, vy: 18, vz: 0,
+        len: 1.1,
+        thick: 1.0,
+        age: 0,
+        maxAge: 0.24,
+        r: 0.92, g: 0.97, b: 1.0
+      });
+    }
+    if (this._windMesh.instanceColor) {
+      this._windMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    this.root.add(this._windMesh);
+    this._windCursor = 0;
+  }
+
+  _initDesyncShards() {
+    // Sharp iconic Assassin's Creed Animus triangular fracture shard
+    this._shardGeo = new THREE.CircleGeometry(0.19, 3);
+    this._shardMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this._shardMesh = new THREE.InstancedMesh(this._shardGeo, this._shardMat, this._shardMax);
+    this._shardMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this._shardMesh.frustumCulled = false;
+    this._shardMesh.renderOrder = 15;
+    this._shardMesh.count = 0;
+
+    for (let i = 0; i < this._shardMax; i++) {
+      this._shardMesh.setColorAt(i, _tmpC0.setHex(0x38f6ff));
+      this._shardData.push({
+        active: false,
+        x: 0, y: 0, z: 0,
+        vx: 0, vy: 0, vz: 0,
+        rx: 0, ry: 0, rz: 0,
+        vrx: 0, vry: 0, vrz: 0,
+        scale: 1,
+        age: 0,
+        maxAge: 0.65,
+        r: 0.22, g: 0.96, b: 1.0
+      });
+    }
+    if (this._shardMesh.instanceColor) {
+      this._shardMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    this.root.add(this._shardMesh);
+    this._shardCursor = 0;
+  }
+
   /* ------------------------------------------------------------------------
    * Public API
    * ------------------------------------------------------------------------ */
@@ -890,6 +995,10 @@ export class VFX3D {
     this._helixRungs.clear();
     this._lastMoveId = null;
     this._corkRungAccum = 0;
+    this._fallWindAccum = 0;
+    this._lastFallWindEmitTime = -999;
+    this._desyncBurstFired = false;
+    this._lastDesyncEmitTime = -999;
 
     for (let i = 0; i < this._rings.length; i++) {
       this._rings[i].active = false;
@@ -911,6 +1020,12 @@ export class VFX3D {
       this._dovePool[i].active = false;
       this._dovePool[i].group.visible = false;
     }
+
+    for (let i = 0; i < this._windMax; i++) this._windData[i].active = false;
+    this._windMesh.count = 0;
+
+    for (let i = 0; i < this._shardMax; i++) this._shardData[i].active = false;
+    this._shardMesh.count = 0;
   }
 
   /**
@@ -968,7 +1083,7 @@ export class VFX3D {
     const up = _tmpV3.crossVectors(right, fwd).normalize();
 
     if (moveId === 'cork') {
-      // CORK vs BACKFLIP: MONUMENTAL 3D TWIN CYAN + GOLD DNA DOUBLE-HELIX + CROSS-RUNGS!
+      // CORK: MONUMENTAL 3D TWIN CYAN + GOLD DNA DOUBLE-HELIX + CROSS-RUNGS!
       const theta = prog * Math.PI * 5.8 + t * 8.5;
       const radius = 0.84 + Math.sin(prog * Math.PI) * 0.16;
       const cosT = Math.cos(theta);
@@ -988,20 +1103,20 @@ export class VFX3D {
         right.z * cosT + up.z * sinT
       ).normalize();
 
-      const cyanCol = _tmpC0.set('#3ef0ff');
+      const jadeCol = _tmpC0.set('#2ee6a6');
       const goldCol = _tmpC1.set('#ffd86b');
 
-      this._ribbons[0].addPoint(ax, ay, az, 0.34, cyanCol, 0.70, radSide, t);
+      this._ribbons[0].addPoint(ax, ay, az, 0.34, jadeCol, 0.70, radSide, t);
       this._ribbons[1].addPoint(bx, by, bz, 0.34, goldCol, 0.70, radSide, t);
-      this._ribbons[2].addPoint(chest.x, chest.y, chest.z, 0.16, _tmpC0.set('#d8feff'), 0.48, up, t);
+      this._ribbons[2].addPoint(chest.x, chest.y, chest.z, 0.16, _tmpC0.set('#d4ffef'), 0.48, up, t);
 
-      // Glowing golden-cyan DNA cross-rungs along the entire corkscrew flight!
+      // Glowing solar-jade double-helix cross-rungs along the entire corkscrew flight!
       this._corkRungAccum++;
       this._helixRungs.spawn(
         { x: ax, y: ay, z: az },
         { x: bx, y: by, z: bz },
         fwd,
-        cyanCol.set('#3ef0ff'),
+        jadeCol.set('#2ee6a6'),
         goldCol.set('#ffd86b'),
         0.64
       );
@@ -1011,19 +1126,10 @@ export class VFX3D {
         this._spawnSpark(
           useA ? ax : bx, useA ? ay : by, useA ? az : bz,
           (Math.random() - 0.5) * 2.4, (Math.random() - 0.3) * 2.2, (Math.random() - 0.5) * 2.4,
-          useA ? 0x3ef0ff : 0xffd86b,
+          useA ? 0x2ee6a6 : 0xffd86b,
           0.52, 0.9 + Math.random() * 0.55, 1.4
         );
       }
-      return;
-    }
-
-    if (moveId === 'backflip') {
-      // BACKFLIP vs CORK: CLEAN SINGLE IVORY-GOLD VERTICAL SOMERSAULT MOON-ARC (zero cyan, zero helix)
-      const ivory = _tmpC0.set('#fff6e0');
-      const gold = _tmpC1.set('#e8b959');
-      this._ribbons[0].addPoint(chest.x, chest.y + 0.12, chest.z, 0.30, ivory, 0.50, right, t);
-      this._ribbons[1].addPoint(safeNum(sashTip.x), safeNum(sashTip.y), safeNum(sashTip.z), 0.18, gold, 0.44, right, t);
       return;
     }
 
@@ -1167,7 +1273,7 @@ export class VFX3D {
       // Sweeping solar moon-kick crimson-gold crescent burst
       this._spawnRing(p.x, p.y + 1.0, p.z, '#ffd95e', 0.4, 3.8, 0.52, false, -Math.PI * 0.25, 0, 3.0, 0.95);
     } else {
-      // Crisp somersault shockwave ring (backflip / frontflip)
+      // Crisp forward somersault shockwave ring (frontflip)
       this._spawnRing(p.x, p.y + 0.65, p.z, hex1, 0.35, perfect ? 3.8 : 2.6, 0.42, false, -Math.PI * 0.42, 0, 2.4, 0.92);
     }
 
@@ -1273,21 +1379,21 @@ export class VFX3D {
 
       if (isCrimsonHay) {
         const roll = Math.random();
-        if (roll < 0.48) {
-          // Assassin crimson rose/hibiscus petals
-          l.r = 0.86 + Math.random() * 0.14;
-          l.g = 0.12 + Math.random() * 0.12;
-          l.b = 0.16 + Math.random() * 0.10;
-        } else if (roll < 0.82) {
-          // Sunlit golden straw / hay leaves
-          l.r = 0.96;
-          l.g = 0.78 + Math.random() * 0.15;
-          l.b = 0.26 + Math.random() * 0.12;
+        if (roll < 0.42) {
+          // Sunset-hibiscus blossoms (vibrant coral-red & tangerine)
+          l.r = 0.96 + Math.random() * 0.04;
+          l.g = 0.28 + Math.random() * 0.22;
+          l.b = 0.18 + Math.random() * 0.12;
+        } else if (roll < 0.76) {
+          // Lush emerald moss & jade canopy fronds
+          l.r = 0.16 + Math.random() * 0.12;
+          l.g = 0.78 + Math.random() * 0.18;
+          l.b = 0.46 + Math.random() * 0.18;
         } else {
-          // Canopy emerald leaf
-          l.r = 0.26;
-          l.g = 0.72;
-          l.b = 0.30;
+          // Sunlit golden petals
+          l.r = 0.98;
+          l.g = 0.80 + Math.random() * 0.15;
+          l.b = 0.24 + Math.random() * 0.12;
         }
       } else {
         const roll = Math.random();
@@ -1307,7 +1413,7 @@ export class VFX3D {
   }
 
   /**
-   * Dramatic flock of animated flapping 3D white Assassin doves scattering skyward!
+   * Dramatic flock of animated flapping 3D scarlet-and-gold tropical macaws scattering skyward!
    */
   emitDoves(pos, count = 9) {
     const p = safeVec(pos, _tmpV0);
@@ -1336,7 +1442,7 @@ export class VFX3D {
       d.group.visible = true;
     }
 
-    // Drifting white down-feathers left in the flock's wake
+    // Drifting scarlet, sun-gold & turquoise macaw plumes left in the flock's wake!
     for (let i = 0; i < Math.min(18, n * 2); i++) {
       const l = this._leafData[this._leafCursor];
       this._leafCursor = (this._leafCursor + 1) % this._leafMax;
@@ -1354,21 +1460,28 @@ export class VFX3D {
       l.vry = (Math.random() - 0.5) * 4;
       l.vrz = (Math.random() - 0.5) * 4;
       l.flutterPhase = Math.random() * Math.PI * 2;
-      l.scale = 0.85 + Math.random() * 0.45;
+      l.scale = 0.90 + Math.random() * 0.45;
       l.age = 0;
       l.maxAge = 2.4 + Math.random() * 1.2;
-      l.r = 0.99; l.g = 0.98; l.b = 0.94;
+      const colRoll = i % 3;
+      if (colRoll === 0) {
+        l.r = 0.95; l.g = 0.22; l.b = 0.16; // Scarlet macaw feather
+      } else if (colRoll === 1) {
+        l.r = 0.98; l.g = 0.78; l.b = 0.22; // Sun-gold wing feather
+      } else {
+        l.r = 0.18; l.g = 0.86; l.b = 0.68; // Jade-turquoise feather
+      }
     }
   }
 
   /**
-   * Monumental expanding 3D golden-cyan Animus hexagonal horizon pulse on Viewpoint Sync!
+   * Monumental expanding 3D Solar-Gold & Luminous-Jade horizon pulse on Sky Perch Summit Call!
    */
   emitSyncWave(pos) {
     const p = safeVec(pos, _tmpV0);
-    // Triple staggered hexagonal horizon waves
+    // Triple staggered solar-jade horizon waves
     this._spawnRing(p.x, p.y + 0.4, p.z, '#ffdc64', 1.2, 46.0, 2.1, true, -Math.PI * 0.5, 0, 0.35, 0.95);
-    this._spawnRing(p.x, p.y + 0.8, p.z, '#44f5ff', 0.8, 38.0, 1.85, true, -Math.PI * 0.5, Math.PI / 6, -0.5, 0.88);
+    this._spawnRing(p.x, p.y + 0.8, p.z, '#2ee6a6', 0.8, 38.0, 1.85, true, -Math.PI * 0.5, Math.PI / 6, -0.5, 0.88);
     this._spawnRing(p.x, p.y + 1.4, p.z, '#fff7d6', 0.6, 26.0, 1.35, false, -Math.PI * 0.5, 0, 0.9, 0.82);
 
     // Radiant golden sky-pillar
@@ -1378,7 +1491,7 @@ export class VFX3D {
     this._syncPillarAge = 0;
     this._syncPillarMax = 1.65;
 
-    // 32 ascending golden-cyan Animus diamond motes
+    // 32 ascending sun-gold & luminous jade spirit sparks
     for (let i = 0; i < 32; i++) {
       const ang = (i / 32) * Math.PI * 2;
       const spd = 4.5 + Math.random() * 8.5;
@@ -1389,7 +1502,7 @@ export class VFX3D {
         Math.cos(ang) * spd,
         2.5 + Math.random() * 6.5,
         Math.sin(ang) * spd,
-        i % 3 === 0 ? 0x44f5ff : 0xffdf6b,
+        i % 3 === 0 ? 0x2ee6a6 : 0xffdf6b,
         0.95 + Math.random() * 0.65,
         1.15 + Math.random() * 0.75,
         2.0
@@ -1398,12 +1511,12 @@ export class VFX3D {
   }
 
   /**
-   * Radiant golden Animus feather & diamond burst on Relic pickup!
+   * Radiant golden-jade burst on Sun Talisman pickup!
    */
   emitRelicPickup(pos) {
     const p = safeVec(pos, _tmpV0);
     this._spawnRing(p.x, p.y, p.z, '#ffe066', 0.25, 3.6, 0.55, true, -Math.PI * 0.5, 0, 3.4, 0.95);
-    this._spawnRing(p.x, p.y, p.z, '#49f5ff', 0.2, 2.8, 0.45, false, 0.35, 0, -4.0, 0.8);
+    this._spawnRing(p.x, p.y, p.z, '#2ee6a6', 0.2, 2.8, 0.45, false, 0.35, 0, -4.0, 0.82);
 
     for (let i = 0; i < 24; i++) {
       const ang = (i / 24) * Math.PI * 2;
@@ -1413,14 +1526,14 @@ export class VFX3D {
         Math.cos(ang) * spd,
         1.8 + Math.random() * 4.4,
         Math.sin(ang) * spd,
-        i % 4 === 0 ? 0xfff8d9 : 0xffd54f,
+        i % 3 === 0 ? 0x2ee6a6 : (i % 4 === 0 ? 0xfff8d9 : 0xffd54f),
         0.55 + Math.random() * 0.4,
         0.95 + Math.random() * 0.65,
         4.2
       );
     }
 
-    // 8 golden drifting Animus feather slivers
+    // 8 golden drifting sun-petal slivers
     for (let i = 0; i < 8; i++) {
       const l = this._leafData[this._leafCursor];
       this._leafCursor = (this._leafCursor + 1) % this._leafMax;
@@ -1442,10 +1555,145 @@ export class VFX3D {
     }
   }
 
+  /**
+   * Radiant expanding solar-gold & luminous-jade spirit ring burst when awakening a Solar Shrine!
+   */
+  emitUnlockWave(pos) {
+    const p = safeVec(pos, _tmpV0);
+    // Expanding solar-gold & luminous-jade shockwaves + rising emerald halo
+    this._spawnRing(p.x, p.y + 0.35, p.z, '#ffda5e', 0.45, 11.5, 0.95, true, -Math.PI * 0.5, 0, 1.4, 0.96, 0.25);
+    this._spawnRing(p.x, p.y + 0.85, p.z, '#2ee6a6', 0.35, 9.2, 0.85, false, -Math.PI * 0.5, 0.4, -2.2, 0.92, 0.6);
+    this._spawnRing(p.x, p.y + 1.4, p.z, '#ff9c47', 0.4, 5.8, 0.78, true, -Math.PI * 0.5, 0, 2.8, 0.85, 2.4);
+
+    // 28 ascending solar-gold, luminous-jade & sunset-amber spirit sparks
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2 + Math.random() * 0.25;
+      const spd = 2.8 + Math.random() * 5.8;
+      const col = i % 3 === 0 ? 0x2ee6a6 : (i % 3 === 1 ? 0xffdb5c : 0xff8b42);
+      this._spawnSpark(
+        p.x + Math.cos(ang) * 0.45,
+        p.y + 0.6 + Math.random() * 1.4,
+        p.z + Math.sin(ang) * 0.45,
+        Math.cos(ang) * spd,
+        2.8 + Math.random() * 5.6,
+        Math.sin(ang) * spd,
+        col,
+        0.72 + Math.random() * 0.48,
+        1.0 + Math.random() * 0.65,
+        2.6
+      );
+    }
+  }
+
+  /**
+   * Glowing jade-and-terracotta 3D sun-spirit shard burst on slip/rewind!
+   */
+  emitDesyncShards(pos) {
+    const p = safeVec(pos, _tmpV0);
+    this._lastDesyncEmitTime = this.time;
+
+    // Counter-spinning sunset-coral + luminous-jade spirit rewind rings around torso
+    this._spawnRing(p.x, p.y + 0.95, p.z, '#ff5247', 0.35, 3.8, 0.55, true, -Math.PI * 0.5, 0, 5.4, 0.96, 0.4);
+    this._spawnRing(p.x, p.y + 1.05, p.z, '#2ee6a6', 0.28, 3.2, 0.48, true, Math.PI * 0.22, 0.5, -6.2, 0.92, 0.2);
+
+    // 34 triangular jade/sunset-coral/sun-gold spirit shards scattering outward
+    for (let i = 0; i < 34; i++) {
+      const sh = this._shardData[this._shardCursor];
+      this._shardCursor = (this._shardCursor + 1) % this._shardMax;
+
+      const ang = (i / 34) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const spd = 2.2 + Math.random() * 5.6;
+      sh.active = true;
+      sh.x = p.x + (Math.random() - 0.5) * 0.55;
+      sh.y = p.y + 0.25 + Math.random() * 1.35;
+      sh.z = p.z + (Math.random() - 0.5) * 0.55;
+      sh.vx = Math.cos(ang) * spd;
+      sh.vy = 0.8 + (Math.random() - 0.35) * 4.4;
+      sh.vz = Math.sin(ang) * spd;
+      sh.rx = Math.random() * Math.PI * 2;
+      sh.ry = Math.random() * Math.PI * 2;
+      sh.rz = Math.random() * Math.PI * 2;
+      sh.vrx = (Math.random() - 0.5) * 16;
+      sh.vry = (Math.random() - 0.5) * 16;
+      sh.vrz = (Math.random() - 0.5) * 16;
+      sh.scale = 0.72 + Math.random() * 0.95;
+      sh.age = 0;
+      sh.maxAge = 0.45 + Math.random() * 0.35;
+
+      const roll = i % 5;
+      if (roll === 0 || roll === 1) {
+        // Luminous Jade Spirit
+        sh.r = 0.18; sh.g = 0.92; sh.b = 0.66;
+      } else if (roll === 2 || roll === 3) {
+        // Sunset Terracotta-Coral
+        sh.r = 0.96; sh.g = 0.34; sh.b = 0.24;
+      } else {
+        // Sun-Gold Flash
+        sh.r = 1.0; sh.g = 0.85; sh.b = 0.42;
+      }
+    }
+
+    // Companion sun-jade sparks
+    for (let i = 0; i < 16; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 3.0 + Math.random() * 5.0;
+      this._spawnSpark(
+        p.x + (Math.random() - 0.5) * 0.4,
+        p.y + 0.5 + Math.random() * 0.9,
+        p.z + (Math.random() - 0.5) * 0.4,
+        Math.cos(ang) * spd,
+        1.2 + Math.random() * 3.5,
+        Math.sin(ang) * spd,
+        i % 2 === 0 ? 0x2ee6a6 : 0xff6247,
+        0.48 + Math.random() * 0.26,
+        0.85 + Math.random() * 0.55,
+        2.5
+      );
+    }
+  }
+
+  /**
+   * GPU-pooled 3D rushing vertical wind-streak particles during high-speed freefall plunge!
+   */
+  emitFallWind(pos, severity = 0.7) {
+    const p = safeVec(pos, _tmpV0);
+    const sev = Math.max(0, Math.min(1, safeNum(severity, 0.7)));
+    if (sev < 0.08) return;
+    this._lastFallWindEmitTime = this.time;
+
+    const count = Math.max(1, Math.min(6, Math.round(1 + sev * 4)));
+    for (let i = 0; i < count; i++) {
+      const w = this._windData[this._windCursor];
+      this._windCursor = (this._windCursor + 1) % this._windMax;
+
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.48 + Math.random() * (1.25 + sev * 0.55);
+      w.active = true;
+      w.x = p.x + Math.cos(ang) * rad;
+      w.y = p.y - 0.65 - Math.random() * 1.65;
+      w.z = p.z + Math.sin(ang) * rad;
+      w.vx = Math.cos(ang) * (0.4 + Math.random() * 0.8);
+      w.vy = 14.0 + sev * 18.0 + Math.random() * 7.0;
+      w.vz = Math.sin(ang) * (0.4 + Math.random() * 0.8);
+      w.len = 0.85 + sev * 1.45 + Math.random() * 0.65;
+      w.thick = 0.75 + sev * 0.55;
+      w.age = 0;
+      w.maxAge = 0.18 + Math.random() * 0.14;
+
+      if (Math.random() < 0.35) {
+        // Pale jungle-jade slipstream mist
+        w.r = 0.56; w.g = 0.96; w.b = 0.82;
+      } else {
+        // Crisp sunlit ivory wind streak
+        w.r = 1.0; w.g = 0.96; w.b = 0.88;
+      }
+    }
+  }
+
   /* ------------------------------------------------------------------------
    * Internal Pool Spawners
    * ------------------------------------------------------------------------ */
-  _spawnRing(x, y, z, colorHex, startScale, endScale, maxAge, preferHex, rotX, rotY, spinSpeed, baseOpacity = 0.9) {
+  _spawnRing(x, y, z, colorHex, startScale, endScale, maxAge, preferHex, rotX, rotY, spinSpeed, baseOpacity = 0.9, riseSpeed = 0) {
     let chosen = null;
     for (let i = 0; i < this._rings.length; i++) {
       const r = this._rings[i];
@@ -1470,6 +1718,7 @@ export class VFX3D {
     chosen.startScale = startScale;
     chosen.endScale = endScale;
     chosen.spinSpeed = spinSpeed;
+    chosen.riseSpeed = safeNum(riseSpeed, 0);
     chosen.baseOpacity = baseOpacity;
     chosen.mat.color.set(colorHex);
     chosen.mat.opacity = baseOpacity;
@@ -1514,6 +1763,35 @@ export class VFX3D {
     const py = player ? safeNum(player.y, 0) : 0;
     const pz = player ? safeNum(player.z, 0) : 0;
 
+    // Auto-reactive freefall rushing wind-streaks & Animus desync shatter
+    if (player) {
+      const pvy = safeNum(player.vy, 0);
+      const derivedSev = Math.max(0, Math.min(1, (-pvy - 3) / 14));
+      const fSev = Number.isFinite(player.fallSeverity)
+        ? Math.max(0, Math.min(1, player.fallSeverity))
+        : derivedSev;
+      if ((player.state === 'fall' || player.state === 'leap_of_faith') && (fSev > 0.42 || pvy < -10.5)) {
+        this._fallWindAccum += safeDt;
+        const interval = 0.055 - fSev * 0.025;
+        if (this._fallWindAccum >= interval && (this.time - this._lastFallWindEmitTime) > interval * 0.75) {
+          this._fallWindAccum = 0;
+          this.emitFallWind({ x: px, y: py, z: pz }, fSev);
+        }
+      } else {
+        this._fallWindAccum = 0;
+      }
+
+      const dTimer = safeNum(player.desyncTimer, 0);
+      if (dTimer > 0) {
+        if (!this._desyncBurstFired && (this.time - this._lastDesyncEmitTime) > 0.25) {
+          this._desyncBurstFired = true;
+          this.emitDesyncShards({ x: px, y: py, z: pz });
+        }
+      } else {
+        this._desyncBurstFired = false;
+      }
+    }
+
     // 1. Update 3D motion ribbons & Cork helix cross-rungs
     for (let i = 0; i < this._ribbons.length; i++) {
       this._ribbons[i].update(safeDt);
@@ -1534,6 +1812,9 @@ export class VFX3D {
       const easeOut = 1 - Math.pow(1 - u, 3);
       const sc = r.startScale + (r.endScale - r.startScale) * easeOut;
       r.mesh.scale.setScalar(sc);
+      if (r.riseSpeed !== 0) {
+        r.mesh.position.y += r.riseSpeed * safeDt;
+      }
       r.mesh.rotation.z += r.spinSpeed * safeDt;
       r.mat.opacity = r.baseOpacity * (1 - u) * (1 - u);
     }
@@ -1729,13 +2010,13 @@ export class VFX3D {
       mPos[i * 3 + 2] = rz;
 
       const twinkle = 0.58 + 0.42 * Math.sin(this.time * 2.6 + m.phase * 2.0);
-      // Warm golden pollen -> electric Animus cyan data motes in Eagle Vision
+      // Warm golden jungle pollen -> luminous emerald-jade firefly spirits in Canopy Sight
       const rDay = 1.0;
       const gDay = 0.84 + m.warmth * 0.14;
       const bDay = 0.40 + m.warmth * 0.18;
-      const rEv = 0.24;
+      const rEv = 0.18;
       const gEv = 0.92;
-      const bEv = 1.0;
+      const bEv = 0.66;
 
       mCol[i * 3 + 0] = (rDay + (rEv - rDay) * ev) * twinkle;
       mCol[i * 3 + 1] = (gDay + (gEv - gDay) * ev) * twinkle;
@@ -1769,6 +2050,79 @@ export class VFX3D {
       b.wingL.rotation.z = -flap * 0.95;
       b.wingR.rotation.z = flap * 0.95;
     }
+
+    // 9. Update GPU-Pooled 3D Rushing Vertical Freefall Wind-Streaks
+    let windCount = 0;
+    for (let i = 0; i < this._windMax; i++) {
+      const w = this._windData[i];
+      if (!w.active) continue;
+      w.age += safeDt;
+      if (w.age >= w.maxAge) {
+        w.active = false;
+        continue;
+      }
+      w.x += w.vx * safeDt;
+      w.y += w.vy * safeDt;
+      w.z += w.vz * safeDt;
+
+      const u = w.age / w.maxAge;
+      const fade = Math.sin(Math.min(1, u) * Math.PI);
+      const life = 1 - u;
+      _dummyObj.position.set(w.x, w.y, w.z);
+      _dummyObj.rotation.set(0, 0, 0);
+      _dummyObj.scale.set(
+        w.thick * (0.45 + 0.55 * fade),
+        w.len * (0.68 + 0.52 * life),
+        w.thick * (0.45 + 0.55 * fade)
+      );
+      _dummyObj.updateMatrix();
+      this._windMesh.setMatrixAt(windCount, _dummyObj.matrix);
+      _tmpC0.setRGB(w.r * fade, w.g * fade, w.b * fade);
+      this._windMesh.setColorAt(windCount, _tmpC0);
+      windCount++;
+    }
+    this._windMesh.count = windCount;
+    if (windCount > 0) {
+      this._windMesh.instanceMatrix.needsUpdate = true;
+      if (this._windMesh.instanceColor) this._windMesh.instanceColor.needsUpdate = true;
+    }
+
+    // 10. Update GPU-Pooled 3D Animus Desync Triangular Fracture Shards
+    let shardCount = 0;
+    for (let i = 0; i < this._shardMax; i++) {
+      const sh = this._shardData[i];
+      if (!sh.active) continue;
+      sh.age += safeDt;
+      if (sh.age >= sh.maxAge) {
+        sh.active = false;
+        continue;
+      }
+      const damp = Math.exp(-2.4 * safeDt);
+      sh.vx *= damp;
+      sh.vz *= damp;
+      sh.vy = sh.vy * damp + 1.2 * safeDt;
+      sh.x += sh.vx * safeDt;
+      sh.y += sh.vy * safeDt;
+      sh.z += sh.vz * safeDt;
+      sh.rx += sh.vrx * safeDt;
+      sh.ry += sh.vry * safeDt;
+      sh.rz += sh.vrz * safeDt;
+
+      const life = 1 - sh.age / sh.maxAge;
+      _dummyObj.position.set(sh.x, sh.y, sh.z);
+      _dummyObj.rotation.set(sh.rx, sh.ry, sh.rz);
+      _dummyObj.scale.setScalar(sh.scale * (0.18 + 0.82 * life));
+      _dummyObj.updateMatrix();
+      this._shardMesh.setMatrixAt(shardCount, _dummyObj.matrix);
+      _tmpC0.setRGB(sh.r * life, sh.g * life, sh.b * life);
+      this._shardMesh.setColorAt(shardCount, _tmpC0);
+      shardCount++;
+    }
+    this._shardMesh.count = shardCount;
+    if (shardCount > 0) {
+      this._shardMesh.instanceMatrix.needsUpdate = true;
+      if (this._shardMesh.instanceColor) this._shardMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   dispose() {
@@ -1791,6 +2145,8 @@ export class VFX3D {
     this._doveWingGeoL.dispose();
     this._doveBeakGeo.dispose();
     this._doveMat.dispose();
+    if (this._macawGoldMat) this._macawGoldMat.dispose();
+    if (this._macawJadeMat) this._macawJadeMat.dispose();
     this._doveBeakMat.dispose();
     this._moteGeo.dispose();
     this._moteMat.dispose();
@@ -1798,6 +2154,10 @@ export class VFX3D {
     this._bfWingGeoR.dispose();
     this._bfMat.dispose();
     this._bfWingTex.dispose();
+    this._windGeo.dispose();
+    this._windMat.dispose();
+    this._shardGeo.dispose();
+    this._shardMat.dispose();
     this._ribbonTex.dispose();
     this._glowTex.dispose();
     this._dustTex.dispose();

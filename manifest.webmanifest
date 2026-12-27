@@ -1,14 +1,14 @@
 {
-  "name": "Creed of the Canopy 3D: Babuino",
+  "name": "Canopy Runner: Babuino",
   "short_name": "Babuino 3D",
-  "description": "Assassin's Creed-inspired 3D jungle parkour platformer featuring Babuino with 8 distinct parkour moves, dual 3D cameras, Eagle Vision, and Leap of Faith.",
+  "description": "Original 3D jungle parkour platformer across sunlit overgrown ruins of the four rivers — 7 distinct parkour moves, dual 3D cameras, Canopy Sight, and Canopy Plunge.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#090d11",
-  "theme_color": "#090d11",
+  "background_color": "#0a1210",
+  "theme_color": "#0a1210",
   "categories": ["games", "action"],
   "icons": [
     {

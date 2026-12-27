@@ -23,3 +23,11 @@
 ## 2026-12-27 — Landscape-First Multi-Touch 360° Joystick Architecture
 - **Decision**: Use screen-space normalized coordinates `(nx, ny) ∈ [-1, 1]` (`nx` left/right, `ny < 0` up/forward) from the bottom-left virtual joystick (`.ac-joystick-pad`) with independent `pointerId` tracking + `setPointerCapture` + `touch-action: none`, wired via `hudCallbacks.onJoystick(nx, ny)` -> `engine.setJoystick(nx, ny)`, separated from bottom-right action buttons and `4×2` parkour move pad (triggering on `pointerdown`).
 - **Rationale**: Eliminates thumb collisions and dropped multi-touch inputs on mobile landscape (`844×390`) while keeping desktop (`> 860px` & `pointer: fine`) completely uncluttered.
+
+## 2026-12-27 — Pixel/Android GPU Bulletproofing & Network-First PWA (`babuino-3d-v4`)
+- **Decision**: Eliminate all custom `THREE.ShaderMaterial`s across the codebase (using `MeshBasicMaterial` + procedural `CanvasTexture`s for Sky Dome & God Rays), run a dedicated `isMobile` fast-path (`MeshLambertMaterial`, zero `bumpMap`, `shadowMap.enabled = false`, `NoToneMapping`, `precision: 'mediump'`, `stencil: false`, `dpr <= 1.5`) paired with a crisp ground-projected contact shadow disc, switch `sw.js` (`babuino-3d-v4`) to **Network-First** for HTML/JS/CSS/manifest, add `?v=20` cache-busting params in `index.html`, and wire a lightweight on-error diagnostic recovery bar (`Reset Cache & Reload`).
+- **Rationale**: Google Pixel Tensor (Mali-G715 / PowerVR DXT) Chrome Vulkan/ANGLE drivers can blank-white on heavy PBR + `PCFSoftShadowMap` depth-texture FBOs or stay pinned to stale cache-first SW bundles. Desktop retains full `MeshStandardMaterial` + `2048px` `PCFSoftShadowMap` + `ACESFilmicToneMapping`.
+
+## 2026-12-27 — Original Identity, Post-Apocalyptic Girona Layer & Balanced 7-Move Mobile Grid
+- **Decision**: Rebrand to **Canopy Runner: Babuino — Ruins of the Four Rivers** (EN/CA/ES) with an Obsidian Jungle Stone + Sun-Gold (`#f0b84b`) + Jade-Turquoise (`#2ee6a6`) + Terracotta (`#e85d3f`) UI palette, subtle Girona architectural/lore hints, and a 7-move parkour roster (`1–7`, `backflip` removed). On Desktop, render a centered 7-medallion ribbon (`.ac-medallion-codex { display: none }`); on Mobile `4×2` grids, reveal `.ac-medallion-codex` as the 8th balanced `GUIDE` tile so there is zero empty orphan gap.
+

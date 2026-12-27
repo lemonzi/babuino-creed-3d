@@ -771,27 +771,6 @@ export class AudioEngine {
           });
           break;
 
-        case 'backflip':
-          // Clean agile vertical tucked whip + crisp upward sine pop
-          this._playNoiseSweep({
-            filterType: 'bandpass',
-            startFreq: 280,
-            midFreq: 1140,
-            endFreq: 310,
-            q: 2.0,
-            gain: 0.28,
-            duration: 0.32,
-            echo: true
-          });
-          this._playTone({
-            type: 'sine',
-            startFreq: 185,
-            endFreq: 560,
-            gain: 0.18,
-            duration: 0.22
-          });
-          break;
-
         case 'frontflip':
           // Tight forward cannonball tumble whoosh + crisp shoulder-roll stone brush finish
           this._playNoiseSweep({
@@ -1294,6 +1273,146 @@ export class AudioEngine {
         gain: 0.18,
         attack: 0.004,
         duration: 0.22
+      });
+    } catch (_e) {}
+  }
+
+  playUnlock() {
+    if (!this._ensureContext() || this._muted) return;
+    try {
+      // Shimmering golden-cyan Animus Shrine discipline unlock arpeggio (D5 -> F#5 -> A5 -> D6 -> E6)
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1318.51];
+      for (let i = 0; i < notes.length; i++) {
+        this._playTone({
+          delay: i * 0.055,
+          type: i % 2 === 0 ? 'triangle' : 'sine',
+          startFreq: notes[i],
+          endFreq: notes[i] * 1.005,
+          gain: 0.145 - i * 0.015,
+          attack: 0.008,
+          duration: 0.72 + i * 0.08,
+          echo: true
+        });
+      }
+      // Warm harmonic sub-bloom beneath the crystal burst
+      this._playTone({
+        delay: 0.02,
+        type: 'sine',
+        startFreq: 293.66,
+        endFreq: 293.66 * 1.002,
+        gain: 0.16,
+        attack: 0.02,
+        duration: 0.78,
+        echo: true
+      });
+      this._playNoiseSweep({
+        delay: 0.01,
+        white: true,
+        filterType: 'bandpass',
+        startFreq: 1800,
+        midFreq: 3600,
+        endFreq: 1400,
+        q: 2.8,
+        gain: 0.1,
+        attack: 0.02,
+        duration: 0.36,
+        echo: true
+      });
+    } catch (_e) {}
+  }
+
+  playVictoryChord() {
+    if (!this._ensureContext() || this._muted) return;
+    try {
+      // Heroic sunlit Assassin's Creed finale chord swell (D2, A2, D3, F#3, A3, D4, E4, A4)
+      const bass = [73.42, 110.0, 146.83];
+      for (let b = 0; b < bass.length; b++) {
+        this._playTone({
+          delay: b * 0.04,
+          type: 'triangle',
+          startFreq: bass[b],
+          endFreq: bass[b] * 1.002,
+          filterFreq: 520,
+          gain: 0.18 - b * 0.025,
+          attack: 0.14,
+          duration: 2.35,
+          echo: true
+        });
+      }
+      const upper = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0];
+      for (let i = 0; i < upper.length; i++) {
+        this._playTone({
+          delay: 0.1 + i * 0.075,
+          type: i < 2 ? 'triangle' : 'sine',
+          startFreq: upper[i],
+          endFreq: upper[i] * 1.004,
+          gain: 0.115 - i * 0.01,
+          attack: 0.09,
+          duration: 2.15,
+          echo: true
+        });
+      }
+      // Gentle golden canopy breeze shimmer
+      this._playNoiseSweep({
+        delay: 0.08,
+        filterType: 'bandpass',
+        startFreq: 680,
+        midFreq: 1480,
+        endFreq: 520,
+        q: 1.5,
+        gain: 0.12,
+        attack: 0.18,
+        duration: 1.4,
+        echo: true
+      });
+    } catch (_e) {}
+  }
+
+  playLoreWhisper() {
+    if (!this._ensureContext() || this._muted) return;
+    try {
+      this._playTone({
+        delay: 0.04,
+        type: 'sine',
+        startFreq: 440.0,
+        endFreq: 442.0,
+        gain: 0.055,
+        attack: 0.03,
+        duration: 0.65,
+        echo: true
+      });
+      this._playTone({
+        delay: 0.12,
+        type: 'sine',
+        startFreq: 659.25,
+        endFreq: 661.0,
+        gain: 0.045,
+        attack: 0.03,
+        duration: 0.72,
+        echo: true
+      });
+    } catch (_e) {}
+  }
+
+  playCrumble() {
+    if (!this._ensureContext() || this._muted) return;
+    try {
+      this._playTone({
+        type: 'triangle',
+        startFreq: 115,
+        endFreq: 48,
+        gain: 0.22,
+        attack: 0.008,
+        duration: 0.26
+      });
+      this._playNoiseSweep({
+        filterType: 'lowpass',
+        startFreq: 860,
+        endFreq: 180,
+        q: 1.1,
+        gain: 0.24,
+        attack: 0.01,
+        duration: 0.3
       });
     } catch (_e) {}
   }

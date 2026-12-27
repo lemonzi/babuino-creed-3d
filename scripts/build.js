@@ -18,7 +18,7 @@ const OUT_ASSETS_CSS = path.join(ASSETS_DIR, 'styles.css');
 const OUT_DIST_HTML = path.join(DIST_DIR, 'babuino-creed-3d.html');
 
 const FAVICON_URI =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b1117'/%3E%3Cpath d='M32 6L56 54H45L32 25L19 54H8L32 6Z' fill='%23e6b85c'/%3E%3Cpath d='M32 22L42 46H22L32 22Z' fill='%23c92a2a'/%3E%3Ccircle cx='32' cy='46' r='4' fill='%2338f6ff'/%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230a1210'/%3E%3Ccircle cx='32' cy='32' r='21' stroke='%23f0b84b' stroke-width='3' fill='none'/%3E%3Cpath d='M32 16C41 16 47 23 47 32C47 40 40 46 32 46C25 46 20 41 20 34C20 28 25 24 31 24C36 24 39 28 39 32C39 36 36 38 32 38' stroke='%232ee6a6' stroke-width='3.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23e85d3f'/%3E%3C/svg%3E";
 
 function escapeInlineStyle(css) {
   return css.replace(/<\/style/gi, '<\\/style');
@@ -89,17 +89,17 @@ async function build() {
     '<head>',
     '  <meta charset="UTF-8" />',
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />',
-    '  <meta name="theme-color" content="#090d11" />',
-    '  <title>Creed of the Canopy 3D: Babuino</title>',
+    '  <meta name="theme-color" content="#0a1210" />',
+    '  <title>Canopy Runner: Babuino</title>',
     `  <link rel="icon" type="image/svg+xml" href="${FAVICON_URI}" />`,
-    '  <style>html,body,#game-shell,#game-canvas{margin:0;padding:0;width:100%;height:100%;background:#090d11;color:#f4efe6;overflow:hidden;}</style>',
+    '  <style>html,body,#game-shell,#game-canvas{margin:0;padding:0;width:100%;height:100%;background:#0a1210;color:#f7f1e3;overflow:hidden;}</style>',
     '  <style>',
     escapeInlineStyle(cssRaw),
     '  </style>',
     '</head>',
     '<body>',
     '  <div id="game-shell">',
-    '    <canvas id="game-canvas" aria-label="Creed of the Canopy 3D: Babuino"></canvas>',
+    '    <canvas id="game-canvas" aria-label="Canopy Runner: Babuino"></canvas>',
     '    <div id="hud-root"></div>',
     '  </div>',
     '  <script>',

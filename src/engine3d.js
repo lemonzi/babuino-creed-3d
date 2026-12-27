@@ -1,6 +1,6 @@
 /* ============================================================================
- * Creed of the Canopy 3D: Babuino — 3D Gameplay Physics, Parkour State Machine
- * & Cinematic Dual-Mode Camera Engine
+ * Canopy Runner: Babuino 3D — 3D Gameplay Physics, 7-Move Parkour State Machine
+ * & Cinematic Dual-Mode Camera Engine (v2.0)
  *
  * Coordinate system (Right-handed Three.js meters):
  *   +Y = UP | -Z = FORWARD along temple course | +X = RIGHT
@@ -22,21 +22,32 @@ const DEFAULT_CFG = {
   COYOTE_TIME: 0.14,
   JUMP_BUFFER: 0.15,
   MOVE_BUFFER: 0.18,
-  PLAYER_RADIUS: 0.45,
+  PLAYER_RADIUS: 0.38,
   PLAYER_HEIGHT: 1.75,
-  VAULT_RANGE: 2.8,
-  COMBO_WINDOW: 3.6
+  VAULT_RANGE: 2.9,
+  COMBO_WINDOW: 3.6,
+  LEDGE_GRAB_RANGE: 0.85,
+  MANTLE_DURATION: 0.22,
+  ROLL_DURATION: 0.28,
+  SYNC_DURATION: 2.6,
+  HAY_BOUNCE_TIME: 0.55,
+  VICTORY_SALUTE_DURATION: 2.2,
+  DESYNC_DISSOLVE_DURATION: 0.65,
+  HAZARD_SHRINK: 0.24,
+  CEILING_NUDGE: 0.35,
+  CRUMBLE_SHAKE_TIME: 0.6,
+  CRUMBLE_RESPAWN_TIME: 2.6,
+  INVULN_DURATION: 1.25
 };
 
 const FALLBACK_MOVES = {
-  backflip:  { id: 'backflip',  name: 'Backflip',      creedTitle: 'Shadow Ascent',   category: 'flip',  duration: 0.68, speed: 2.5,  backHop: 3.2, vy: 14.8, score: 220 },
-  frontflip: { id: 'frontflip', name: 'Front Flip',    creedTitle: 'Crimson Roll',    category: 'flip',  duration: 0.62, speed: 11.2, backHop: 0,   vy: 11.2, score: 200 },
-  sideflip:  { id: 'sideflip',  name: 'Side Flip',     creedTitle: 'Canopy Barrel',   category: 'flip',  duration: 0.60, speed: 10.4, backHop: 0,   vy: 11.8, score: 240 },
-  kong:      { id: 'kong',      name: 'Kong Vault',    creedTitle: 'Primate Surge',   category: 'vault', duration: 0.62, speed: 13.5, backHop: 0,   vy: 9.2,  vaultBonusSpeed: 16.5, vaultBonusVy: 10.6, score: 280 },
-  reverse:   { id: 'reverse',   name: 'Reverse Vault', creedTitle: 'Whirlwind Feint', category: 'vault', duration: 0.68, speed: 6.2,  backHop: 0,   vy: 14.2, vaultBonusSpeed: 7.8,  vaultBonusVy: 15.8, score: 310 },
-  gainer:    { id: 'gainer',    name: 'Gainer',        creedTitle: 'Moon-Kick Arc',   category: 'trick', duration: 0.78, speed: 13.2, backHop: 0,   vy: 13.0, score: 360 },
-  cork:      { id: 'cork',      name: 'Cork',          creedTitle: 'Animus Helix',    category: 'trick', duration: 0.86, speed: 12.6, backHop: 0,   vy: 14.0, score: 450 },
-  thief:     { id: 'thief',     name: 'Thief Vault',   creedTitle: 'Phantom Stride',  category: 'vault', duration: 0.52, speed: 14.0, backHop: 0,   vy: 7.4,  vaultBonusSpeed: 16.2, vaultBonusVy: 8.2,  score: 260 }
+  frontflip: { id: 'frontflip', name: 'Front Flip',    creedTitle: 'Sunburst Roll',  category: 'flip',  duration: 0.60, speed: 11.6, vy: 9.4,  effHeight: 0.92, vaultBonusSpeed: 13.2, vaultBonusVy: 10.2, score: 200 },
+  sideflip:  { id: 'sideflip',  name: 'Side Flip',     creedTitle: 'Canopy Barrel',  category: 'flip',  duration: 0.58, speed: 11.0, vy: 9.8,  effHeight: 0.94, vaultBonusSpeed: 12.4, vaultBonusVy: 10.6, score: 240 },
+  kong:      { id: 'kong',      name: 'Kong Vault',    creedTitle: 'Primate Surge',  category: 'vault', duration: 0.64, speed: 14.2, vy: 10.8, effHeight: 1.12, vaultBonusSpeed: 18.0, vaultBonusVy: 12.6, score: 280 },
+  reverse:   { id: 'reverse',   name: 'Reverse Vault', creedTitle: 'Whirlwind Rise', category: 'vault', duration: 0.68, speed: 6.6,  vy: 15.6, effHeight: 1.24, vaultBonusSpeed: 8.2,  vaultBonusVy: 16.8, score: 310 },
+  gainer:    { id: 'gainer',    name: 'Gainer',        creedTitle: 'Moon-Kick Arc',  category: 'trick', duration: 0.80, speed: 15.4, vy: 14.0, effHeight: 1.24, vaultBonusSpeed: 16.8, vaultBonusVy: 14.6, score: 360 },
+  cork:      { id: 'cork',      name: 'Cork',          creedTitle: 'Solar Helix',    category: 'trick', duration: 0.86, speed: 14.8, vy: 15.2, effHeight: 1.24, vaultBonusSpeed: 16.0, vaultBonusVy: 15.8, score: 450 },
+  thief:     { id: 'thief',     name: 'Thief Vault',   creedTitle: 'Phantom Stride', category: 'vault', duration: 0.50, speed: 14.8, vy: 6.4,  effHeight: 0.98, vaultBonusSpeed: 17.4, vaultBonusVy: 7.4,  score: 260 }
 };
 
 function cfgVal(key) {
@@ -82,6 +93,20 @@ function boxesOverlap3D(ax0, ay0, az0, ax1, ay1, az1, bx0, by0, bz0, bx1, by1, b
   return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0 && az0 < bz1 && az1 > bz0;
 }
 
+function parseLoreIndex(loreKey) {
+  if (typeof loreKey === 'number' && Number.isFinite(loreKey)) {
+    return Math.max(0, loreKey | 0);
+  }
+  if (typeof loreKey === 'string') {
+    const m = loreKey.match(/(\d+)\s*$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      return Math.max(0, n > 0 ? n - 1 : n);
+    }
+  }
+  return 0;
+}
+
 export class Engine3D {
   constructor(options = {}) {
     this._onEvent = typeof options.onEvent === 'function' ? options.onEvent : null;
@@ -93,6 +118,7 @@ export class Engine3D {
     this.cameraMode = 'chase'; // 'chase' | 'side'
     this.nearVault = null;
     this.nearViewpoint = null;
+    this._unlockAll = !!options.unlockAll;
 
     this._input = {
       forward: false,
@@ -132,17 +158,21 @@ export class Engine3D {
     this._mantleStart = { x: 0, y: 0, z: 0 };
     this._mantleEnd = { x: 0, y: 0, z: 0 };
     this._mantleTimer = 0;
-    this._mantleDuration = 0.24;
+    this._mantleDuration = cfgVal('MANTLE_DURATION');
+    this._mantleTargetCrumble = null;
 
     this._rollTimer = 0;
-    this._rollDuration = 0.26;
+    this._rollDuration = cfgVal('ROLL_DURATION');
 
     this._syncTimer = 0;
-    this._syncDuration = 2.6;
+    this._syncDuration = cfgVal('SYNC_DURATION');
     this._readyForLeap = false;
     this._leapElapsed = 0;
     this._leapTotalTime = 1.0;
     this._hayLandTimer = 0;
+    this._victoryTimer = 0;
+    this._fallWindAccum = 0;
+    this._emittedLoreKeys = new Set();
 
     this._respawnPoint = { x: 0, y: 0, z: 0 };
     this._abyssY = -14;
@@ -157,7 +187,7 @@ export class Engine3D {
     this._shakeMag = 0;
     this._shakePhase = 0;
 
-    this.player = this._createPlayer(0, 0, 0);
+    this.player = this._createPlayer(0, 0, 0, true);
     this.stats = this._createStats(0);
     this.camera = {
       pos: { x: 0, y: 4, z: 9 },
@@ -167,7 +197,15 @@ export class Engine3D {
     };
   }
 
-  _createPlayer(x, y, z) {
+  _buildUnlockedMap(allUnlocked) {
+    const map = {};
+    for (let i = 0; i < MOVE_ORDER.length; i++) {
+      map[MOVE_ORDER[i]] = !!allUnlocked;
+    }
+    return map;
+  }
+
+  _createPlayer(x, y, z, allUnlocked = true) {
     return {
       x,
       y,
@@ -191,6 +229,9 @@ export class Engine3D {
       speedRatio: 0,
       invulnTimer: 0,
       desyncFlash: 0,
+      desyncTimer: 0,
+      fallTime: 0,
+      fallSeverity: 0,
       health: 5,
       maxHealth: 5,
       sync: 5,
@@ -202,7 +243,8 @@ export class Engine3D {
       viewpointSynced: false,
       wallSide: 0,
       mantleProgress: 0,
-      sideflipDir: 1
+      sideflipDir: 1,
+      unlockedMoves: this._buildUnlockedMap(allUnlocked)
     };
   }
 
@@ -236,8 +278,36 @@ export class Engine3D {
     }
   }
 
+  _emitLore(loreKey, source, obj) {
+    if (!loreKey || this._emittedLoreKeys.has(loreKey)) return;
+    this._emittedLoreKeys.add(loreKey);
+    const x = obj && typeof obj.x === 'number' ? obj.x : this.player.x;
+    const y = obj && typeof obj.y === 'number' ? obj.y : this.player.y;
+    const z = obj && typeof obj.z === 'number' ? obj.z : this.player.z;
+    this._emit('lore', {
+      loreKey,
+      loreIndex: parseLoreIndex(loreKey),
+      levelIndex: this.levelIndex,
+      source,
+      x,
+      y,
+      z,
+      pos: { x, y, z }
+    });
+  }
+
   _addShake(amount) {
     this._shakeMag = Math.min(1.0, Math.max(this._shakeMag, amount));
+  }
+
+  _getPlayerHeight() {
+    const p = this.player;
+    if (p.activeMove && p.moveProgress >= 0.04 && p.moveProgress <= 0.94) {
+      const def = getMoveDef(p.activeMove);
+      if (def && typeof def.effHeight === 'number') return def.effHeight;
+    }
+    if (p.state === 'roll') return 1.05;
+    return cfgVal('PLAYER_HEIGHT');
   }
 
   /* --------------------------------------------------------------------------
@@ -261,7 +331,12 @@ export class Engine3D {
     }
     this._abyssY = abyssY;
 
-    this.player = this._createPlayer(sp.x, sp.y, sp.z);
+    // Chapter I uses progressive Mastery Shrines unless Free-Run (unlockAll) is enabled;
+    // Chapters II & III always unlock all 7 disciplines!
+    const hasShrines = Array.isArray(lvl.shrines) && lvl.shrines.length > 0;
+    const startAllUnlocked = this._unlockAll || this.levelIndex > 0 || !hasShrines;
+
+    this.player = this._createPlayer(sp.x, sp.y, sp.z, startAllUnlocked);
     this.stats = this._createStats(Array.isArray(lvl.relics) ? lvl.relics.length : 0);
 
     // Reset transient timers & buffers
@@ -286,11 +361,15 @@ export class Engine3D {
     this._wallKickLockTimer = 0;
     this._ledgeCooldown = 0;
     this._mantleTimer = 0;
+    this._mantleTargetCrumble = null;
     this._rollTimer = 0;
     this._syncTimer = 0;
     this._readyForLeap = false;
     this._leapElapsed = 0;
     this._hayLandTimer = 0;
+    this._victoryTimer = 0;
+    this._fallWindAccum = 0;
+    this._emittedLoreKeys = new Set();
     this._lastMoveId = null;
 
     // Reset input state cleanly on level load
@@ -314,6 +393,40 @@ export class Engine3D {
     this._snapCameraImmediate();
 
     return this.getState();
+  }
+
+  setUnlockAll(enabled) {
+    this._unlockAll = !!enabled;
+    if (this.player) {
+      const hasShrines = !!(this.level && Array.isArray(this.level.shrines) && this.level.shrines.length > 0);
+      if (this._unlockAll || this.levelIndex > 0 || !hasShrines) {
+        this.player.unlockedMoves = this._buildUnlockedMap(true);
+      } else {
+        const nextMap = this._buildUnlockedMap(false);
+        for (let i = 0; i < this.level.shrines.length; i++) {
+          const sh = this.level.shrines[i];
+          if (sh.unlocked && sh.moveId) {
+            nextMap[sh.moveId] = true;
+          }
+        }
+        this.player.unlockedMoves = nextMap;
+      }
+    }
+    this._emit('unlock_all', {
+      enabled: this._unlockAll,
+      unlockedMoves: this.player ? { ...this.player.unlockedMoves } : this._buildUnlockedMap(true)
+    });
+    return this._unlockAll;
+  }
+
+  getUnlockAll() {
+    return this._unlockAll;
+  }
+
+  isMoveUnlocked(moveId) {
+    if (!getMoveDef(moveId)) return false;
+    if (this._unlockAll || this.levelIndex > 0) return true;
+    return !!(this.player && this.player.unlockedMoves && this.player.unlockedMoves[moveId]);
   }
 
   setJoystick(x, y) {
@@ -413,6 +526,19 @@ export class Engine3D {
     const def = getMoveDef(moveId);
     if (!def) return false;
 
+    if (!this.isMoveUnlocked(moveId)) {
+      const p = this.player;
+      this._emit('move_locked', {
+        moveId,
+        move: def,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        pos: { x: p.x, y: p.y, z: p.z }
+      });
+      return false;
+    }
+
     this._moveBufferId = moveId;
     this._moveBufferTimer = cfgVal('MOVE_BUFFER');
     return this._tryExecuteBufferedMove();
@@ -428,12 +554,11 @@ export class Engine3D {
       const prefs = Array.isArray(nv.preferred)
         ? nv.preferred
         : (typeof nv.preferred === 'string' ? [nv.preferred] : []);
-      const vaultPrefs = prefs.filter((id) => VAULT_MOVE_IDS.has(id));
+      const vaultPrefs = prefs.filter((id) => VAULT_MOVE_IDS.has(id) && this.isMoveUnlocked(id));
 
-      if (this._input.back && (vaultPrefs.includes('reverse') || vaultPrefs.length === 0)) {
+      if (this._input.back && this.isMoveUnlocked('reverse') && (vaultPrefs.includes('reverse') || vaultPrefs.length === 0)) {
         chosen = 'reverse';
       } else if (vaultPrefs.length > 0) {
-        // If multiple vault moves are preferred, pick contextually by speed / input
         const horizSpeed = Math.hypot(this.player.vx, this.player.vz);
         if (vaultPrefs.includes('thief') && horizSpeed >= cfgVal('RUN_SPEED') * 0.92 && vaultPrefs[0] !== 'kong') {
           chosen = 'thief';
@@ -441,12 +566,15 @@ export class Engine3D {
           chosen = vaultPrefs[0];
         }
       } else {
-        // Contextual fallback based on speed and elevation
         const horizSpeed = Math.hypot(this.player.vx, this.player.vz);
-        chosen = horizSpeed >= cfgVal('RUN_SPEED') * 0.95 ? 'kong' : 'thief';
+        const preferredFallback = horizSpeed >= cfgVal('RUN_SPEED') * 0.95
+          ? ['kong', 'thief', 'reverse']
+          : ['thief', 'kong', 'reverse'];
+        chosen = preferredFallback.find((id) => this.isMoveUnlocked(id)) || (prefs[0] || 'kong');
       }
     } else {
-      chosen = 'kong';
+      const fallbackOrder = ['kong', 'thief', 'reverse'];
+      chosen = fallbackOrder.find((id) => this.isMoveUnlocked(id)) || 'kong';
     }
 
     this.triggerMove(chosen);
@@ -458,7 +586,13 @@ export class Engine3D {
     const p = this.player;
     const vp = this.level.viewpoint;
     if (!vp) return false;
-    if (p.state === 'synchronize' || p.state === 'leap_of_faith' || p.state === 'hay_land') {
+    if (
+      p.state === 'synchronize' ||
+      p.state === 'leap_of_faith' ||
+      p.state === 'hay_land' ||
+      p.state === 'victory_salute' ||
+      p.state === 'desync'
+    ) {
       return false;
     }
 
@@ -472,7 +606,7 @@ export class Engine3D {
     p.vx = 0;
     p.vy = 0;
     p.vz = 0;
-    p.yaw = 0; // Face -Z over the jungle chasm & Hay Bed
+    p.yaw = 0; // Face -Z over the jungle chasm & landing bed
     p.facing = 1;
     p.grounded = true;
     p.activeMove = null;
@@ -480,10 +614,12 @@ export class Engine3D {
     p.vaultAnchor = null;
     p.moveTimer = 0;
     p.moveProgress = 0;
+    p.fallTime = 0;
+    p.fallSeverity = 0;
     p.state = 'synchronize';
 
     this._syncTimer = 0;
-    this._syncDuration = 2.6;
+    this._syncDuration = cfgVal('SYNC_DURATION');
     this._readyForLeap = false;
     this._airMoveUsed = false;
     this._moveBufferId = null;
@@ -495,7 +631,7 @@ export class Engine3D {
     p.viewpointSynced = true;
 
     if (firstSync) {
-      this.stats.score += Math.round(1000 * this.stats.multiplier);
+      this.stats.score += Math.round(cfgVal('VIEWPOINT_SCORE') * this.stats.multiplier);
       this.stats.flow = 1.0;
       p.health = p.maxHealth;
       p.sync = p.maxSync;
@@ -521,7 +657,7 @@ export class Engine3D {
 
     const p = this.player;
 
-    // Eagle Vision smooth lerp (4.5/s) independent of hitstop/slow-mo
+    // Canopy Sight / Eagle Vision smooth lerp (4.5/s) independent of hitstop/slow-mo
     const targetEv = p.eagleVisionActive ? 1 : 0;
     p.eagleVision = approach(p.eagleVision, targetEv, 4.5 * rawDt);
 
@@ -539,7 +675,7 @@ export class Engine3D {
       return this.getState();
     }
 
-    // Slow-motion apex scaling (0.42x on Cork / Gainer / Leap of Faith)
+    // Slow-motion apex scaling (0.42x on Cork / Gainer / Canopy Plunge)
     let timeScale = 1.0;
     if (this._slowMoTimer > 0) {
       this._slowMoTimer = Math.max(0, this._slowMoTimer - rawDt);
@@ -577,6 +713,8 @@ export class Engine3D {
       nearVault: this.nearVault,
       nearViewpoint: this.nearViewpoint,
       eagleVision: this.player ? this.player.eagleVision : 0,
+      unlockAll: this._unlockAll,
+      unlockedMoves: this.player ? this.player.unlockedMoves : null,
       completed: this.completed
     };
   }
@@ -593,6 +731,9 @@ export class Engine3D {
 
     // Combo & Flow decay
     this._updateComboAndFlow(dt);
+
+    // Advance crumbling stone slabs every tick
+    this._stepCrumblePlatforms(dt);
 
     // Squash & stretch recovery
     p.squashX = expLerp(p.squashX, 1.0, 12, dt);
@@ -622,6 +763,11 @@ export class Engine3D {
     }
 
     // Special cinematic / locked states
+    if (p.state === 'desync') {
+      this._stepDesync(dt);
+      this._updateSensors();
+      return;
+    }
     if (p.state === 'synchronize') {
       this._stepSynchronize(dt);
       this._updateSensors();
@@ -634,6 +780,11 @@ export class Engine3D {
     }
     if (p.state === 'hay_land') {
       this._stepHayLand(dt);
+      this._updateSensors();
+      return;
+    }
+    if (p.state === 'victory_salute') {
+      this._stepVictorySalute(dt);
       this._updateSensors();
       return;
     }
@@ -655,7 +806,7 @@ export class Engine3D {
     const wish = this._computeWishDirection();
     const wishMag = Math.hypot(wish.x, wish.z);
 
-    // Try buffered jump (Leap of Faith, wall-kick while airborne on wall, or ground/coyote jump)
+    // Try buffered jump (Canopy Plunge, wall-kick while airborne on wall, or ground/coyote jump)
     if (this._jumpBufferTimer > 0) {
       if (this._canLaunchLeapOfFaith()) {
         this._jumpBufferTimer = 0;
@@ -680,7 +831,7 @@ export class Engine3D {
       }
     }
 
-    // Horizontal acceleration / air control
+    // Horizontal acceleration / responsive mid-air control / landing assist
     this._stepHorizontalMovement(wish, wishMag, dt);
 
     // Gravity (with wall-slide cap)
@@ -695,7 +846,7 @@ export class Engine3D {
       }
     }
 
-    // Integrate & resolve 3D collisions
+    // Integrate & resolve 3D collisions (solids, crumblePlatforms, lintels, vaults, walls, beams)
     const prevY = p.y;
     const prevVy = p.vy;
     const wasGrounded = p.grounded;
@@ -704,7 +855,7 @@ export class Engine3D {
     // Wall-slide detection when airborne near a vertical wall
     this._checkWallSlide();
 
-    // Automatic 3D Ledge Grab & Mantle when falling near a solid top rim
+    // Automatic 3D Ledge Grab & Mantle when falling near a solid or crumbling slab rim (0.85m catch)
     if (!p.grounded && p.state !== 'mantle') {
       if (this._tryAutoMantle(wish)) {
         this._updateSensors();
@@ -718,16 +869,23 @@ export class Engine3D {
       this._airMoveUsed = false;
       this._wallObj = null;
       p.wallSide = 0;
+      p.fallTime = 0;
+      p.fallSeverity = 0;
+      this._fallWindAccum = 0;
 
       if (!wasGrounded) {
         this._handleLanding(prevVy);
       }
+    } else {
+      // Multi-stage falling telemetry for expressive 3D falling choreography & wind-streaks
+      this._updateFallTelemetry(dt);
     }
 
     // Update character yaw, runCycle, footsteps, speedRatio, and locomotion state
     this._updateLocomotionVisuals(wish, wishMag, dt);
 
-    // World interactions: Relics, Checkpoints, Hazards, Abyss, Hay Bed
+    // World interactions: Shrines, Relics, Checkpoints, Hay Bed, Hazards & Abyss
+    this._checkShrines();
     this._checkRelics();
     this._checkCheckpoints();
     this._checkHayBed();
@@ -737,8 +895,118 @@ export class Engine3D {
     this._updateSensors();
   }
 
+  _updateFallTelemetry(dt) {
+    const p = this.player;
+    if (p.vy < -0.5 && p.state !== 'wallslide' && p.state !== 'mantle') {
+      p.fallTime += dt;
+      const speedFactor = clamp((-p.vy - 3.0) / 14.0, 0, 1);
+      const timeFactor = clamp(p.fallTime / 1.05, 0, 1);
+      p.fallSeverity = clamp(Math.max(speedFactor, timeFactor * 0.85), 0, 1);
+
+      if (p.fallSeverity > 0.48) {
+        this._fallWindAccum += dt;
+        if (this._fallWindAccum >= 0.09) {
+          this._fallWindAccum = 0;
+          this._emit('fall_wind', {
+            severity: p.fallSeverity,
+            fallTime: p.fallTime,
+            vy: p.vy,
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            pos: { x: p.x, y: p.y, z: p.z }
+          });
+        }
+      }
+    } else if (p.vy > 0.5 || p.state === 'wallslide') {
+      p.fallTime = 0;
+      p.fallSeverity = approach(p.fallSeverity, 0, 6.0 * dt);
+      this._fallWindAccum = 0;
+    }
+  }
+
   /* --------------------------------------------------------------------------
-   * Navigation & Movement
+   * Crumbling Ancient Stone Slabs Lifecycle
+   * -------------------------------------------------------------------------- */
+
+  _stepCrumblePlatforms(dt) {
+    const list = this.level && this.level.crumblePlatforms;
+    if (!Array.isArray(list)) return;
+
+    const respawnTime = cfgVal('CRUMBLE_RESPAWN_TIME');
+
+    for (let i = 0; i < list.length; i++) {
+      const cp = list[i];
+      if (cp.state === 'shaking') {
+        cp.timer = Math.max(0, (cp.timer || 0) - dt);
+        cp.shakePhase = (cp.shakePhase || 0) + dt * 44;
+        if (cp.timer <= 0) {
+          cp.state = 'fallen';
+          cp.timer = respawnTime;
+          cp.dropOffset = 0;
+          cp.respawnAlpha = 0;
+          this._emit('crumble_fall', {
+            platform: cp,
+            index: i,
+            x: cp.x,
+            y: cp.y,
+            z: cp.z,
+            pos: { x: cp.x, y: cp.y, z: cp.z }
+          });
+        }
+      } else if (cp.state === 'fallen') {
+        cp.timer = Math.max(0, (cp.timer || 0) - dt);
+        cp.dropOffset = Math.min(14, (cp.dropOffset || 0) + dt * 16);
+        cp.respawnAlpha = cp.timer < 0.45 ? clamp(1 - cp.timer / 0.45, 0, 1) : 0;
+        if (cp.timer <= 0) {
+          cp.state = 'intact';
+          cp.timer = 0;
+          cp.shakePhase = 0;
+          cp.dropOffset = 0;
+          cp.respawnAlpha = 1;
+          this._emit('crumble_respawn', {
+            platform: cp,
+            index: i,
+            x: cp.x,
+            y: cp.y,
+            z: cp.z,
+            pos: { x: cp.x, y: cp.y, z: cp.z }
+          });
+        }
+      }
+    }
+  }
+
+  _triggerCrumble(cp, index) {
+    if (!cp || cp.state !== 'intact') return;
+    cp.state = 'shaking';
+    cp.timer = cfgVal('CRUMBLE_SHAKE_TIME');
+    cp.shakePhase = 0;
+    this._emit('crumble_shake', {
+      platform: cp,
+      index,
+      x: cp.x,
+      y: cp.y,
+      z: cp.z,
+      pos: { x: cp.x, y: cp.y, z: cp.z }
+    });
+  }
+
+  _resetCrumblePlatforms() {
+    const list = this.level && this.level.crumblePlatforms;
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const cp = list[i];
+      cp.state = 'intact';
+      cp.timer = 0;
+      cp.shakePhase = 0;
+      cp.dropOffset = 0;
+      cp.respawnAlpha = 1;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+   * Navigation, Lane Guidance & Movement
    * -------------------------------------------------------------------------- */
 
   _computeWishDirection() {
@@ -755,7 +1023,7 @@ export class Engine3D {
       const sideFwd = clamp(digitalFwd + analogFwd, -1, 1);
       wishZ = -sideFwd;
 
-      // Subtle gentle X-centering toward active/upcoming solid or vault centerline
+      // Subtle gentle X-centering toward active/upcoming solid, crumbling slab, or vault centerline
       if (Math.abs(sideFwd) > 0.05) {
         const targetX = this._findSideGuideX();
         const dx = targetX - this.player.x;
@@ -765,7 +1033,6 @@ export class Engine3D {
       }
     } else {
       // 'chase' mode: W/Up -> -Z, S/Down -> +Z, A/Left -> -X, D/Right -> +X
-      // Seamlessly combines digital keys + 360-degree analog virtual joystick, rotated by camera orbit yaw
       const inFwd = clamp(((inp.forward ? 1 : 0) - (inp.back ? 1 : 0)) - jy, -1, 1);
       const inRight = clamp(((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) + jx, -1, 1);
       const oy = this._camOrbitYaw;
@@ -785,6 +1052,44 @@ export class Engine3D {
     return { x: wishX, z: wishZ };
   }
 
+  _findLandingGuide(lookAheadMin = -1.0, lookAheadMax = 15.0) {
+    const p = this.player;
+    const lvl = this.level;
+    if (!lvl) return null;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    const considerList = (list, isCrumble) => {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (isCrumble && s.state === 'fallen') continue;
+        const zMin = s.z - s.d * 0.5;
+        const zMax = s.z + s.d * 0.5;
+        // Distance forward along -Z from player to platform's near edge (zMax)
+        const aheadStart = p.z - zMax;
+        const aheadEnd = p.z - zMin;
+        if (aheadEnd < lookAheadMin || aheadStart > lookAheadMax) continue;
+
+        const zDist = (p.z <= zMax && p.z >= zMin) ? 0 : Math.abs(aheadStart);
+        const yDist = Math.abs(s.y - p.y);
+        if (yDist > 5.5) continue;
+        const xDist = Math.abs(s.x - p.x);
+        const score = zDist + yDist * 1.15 + xDist * 0.35;
+        if (score < bestScore) {
+          bestScore = score;
+          best = s;
+        }
+      }
+    };
+
+    considerList(lvl.solids, false);
+    considerList(lvl.crumblePlatforms, true);
+    considerList(lvl.beams, false);
+    return best;
+  }
+
   _findSideGuideX() {
     const p = this.player;
     const lvl = this.level;
@@ -795,13 +1100,13 @@ export class Engine3D {
       return this.nearViewpoint.x;
     }
 
-    // 2. If a vault is directly ahead within 8m along -Z, align gently with it
+    // 2. If a vault is directly ahead within 8.5m along -Z, align gently with it
     if (Array.isArray(lvl.vaults)) {
       let bestV = null;
       let bestDz = Infinity;
       for (let i = 0; i < lvl.vaults.length; i++) {
         const v = lvl.vaults[i];
-        const dz = p.z - v.z; // positive when vault is ahead (-Z)
+        const dz = p.z - v.z;
         if (dz >= -1.2 && dz <= 8.5 && Math.abs(v.y - p.y) <= 3.0) {
           if (dz < bestDz) {
             bestDz = dz;
@@ -812,29 +1117,9 @@ export class Engine3D {
       if (bestV) return bestV.x;
     }
 
-    // 3. Otherwise align toward the centerline of the solid directly under or next ahead
-    if (Array.isArray(lvl.solids)) {
-      let bestS = null;
-      let bestScore = Infinity;
-      for (let i = 0; i < lvl.solids.length; i++) {
-        const s = lvl.solids[i];
-        const zMin = s.z - s.d * 0.5;
-        const zMax = s.z + s.d * 0.5;
-        // Solid containing current Z or immediately ahead within 14m
-        if (p.z >= zMin - 1.0 && p.z <= zMax + 14.0) {
-          const zDist = p.z <= zMax && p.z >= zMin ? 0 : Math.abs(p.z - zMax);
-          const yDist = Math.abs(s.y - p.y);
-          const score = zDist + yDist * 1.4;
-          if (score < bestScore) {
-            bestScore = score;
-            bestS = s;
-          }
-        }
-      }
-      if (bestS) return bestS.x;
-    }
-
-    return 0;
+    // 3. Otherwise align toward the centerline of the active/upcoming solid, crumbling slab, or beam
+    const guide = this._findLandingGuide(-1.0, 14.5);
+    return guide ? guide.x : 0;
   }
 
   _stepHorizontalMovement(wish, wishMag, dt) {
@@ -855,17 +1140,32 @@ export class Engine3D {
     );
     const maxGroundSpeed = runSpeed + (sprintSpeed - runSpeed) * sprintBlend;
 
-    // During an active parkour move, preserve launch momentum with gentle air steering
+    // During an active 3D parkour move:
+    // - Crisp launch momentum early (<= 0.30), responsive full mid-air steering after (> 0.30) on ALL 7 moves!
+    // - Gentle forward-platform X-centering landing assist so diagonal/offset leaps stay safely on bridges!
     if (p.activeMove) {
-      if (wishMag > 0.1) {
-        const steerAccel = p.activeMove === 'backflip' ? 16 : 12;
+      const steerAccel = p.moveProgress > 0.30 ? 28 : 14;
+      if (wishMag > 0.08) {
+        const curSpd = Math.hypot(p.vx, p.vz);
+        const cap = Math.max(sprintSpeed * 1.52, curSpd);
         p.vx += wish.x * steerAccel * dt;
         p.vz += wish.z * steerAccel * dt;
-        const curSpd = Math.hypot(p.vx, p.vz);
-        const cap = Math.max(sprintSpeed * 1.45, curSpd);
-        if (curSpd > cap) {
-          p.vx = (p.vx / curSpd) * cap;
-          p.vz = (p.vz / curSpd) * cap;
+        const nextSpd = Math.hypot(p.vx, p.vz);
+        if (nextSpd > cap) {
+          p.vx = (p.vx / nextSpd) * cap;
+          p.vz = (p.vz / nextSpd) * cap;
+        }
+      }
+
+      // Gentle forward-platform X-centering landing assist when moving forward (-Z) without strong sideways steering
+      if (!p.grounded && p.vz < -1.5 && Math.abs(wish.x) < 0.25) {
+        const ahead = this._findLandingGuide(0.4, 15.0);
+        if (ahead) {
+          const dx = ahead.x - p.x;
+          const deadband = Math.max(0.45, ahead.w * 0.16);
+          if (Math.abs(dx) > deadband) {
+            p.vx += clamp(dx * 3.6, -4.8, 4.8) * dt;
+          }
         }
       }
       return;
@@ -876,7 +1176,6 @@ export class Engine3D {
       const friction = p.state === 'roll' ? 10 : 42;
       if (wishMag > 0.05) {
         const curSpd = Math.hypot(p.vx, p.vz);
-        // Preserve high exit momentum from vaults/rolls smoothly
         const targetSpd = Math.max(maxGroundSpeed * wishMag, curSpd - 9.5 * dt);
         const targetVx = wish.x * targetSpd;
         const targetVz = wish.z * targetSpd;
@@ -896,7 +1195,7 @@ export class Engine3D {
       }
     } else {
       // Responsive airborne steering while conserving vault/trick velocity
-      const airAccel = 26;
+      const airAccel = 28;
       const curSpd = Math.hypot(p.vx, p.vz);
       if (wishMag > 0.05) {
         const targetSpd = Math.max(maxGroundSpeed * wishMag, curSpd);
@@ -942,8 +1241,8 @@ export class Engine3D {
     const nz = this._wallNormalZ;
 
     p.vx = nx * 8.4;
-    p.vz = nz * 8.4 - 7.8; // Forward bias along -Z to chain canyon wall-kicks
-    p.vy = cfgVal('JUMP_VEL') * 1.03;
+    p.vz = nz * 8.4 - 7.8;
+    p.vy = cfgVal('WALL_JUMP_VY') || cfgVal('JUMP_VEL') * 1.03;
     p.grounded = false;
     p.activeMove = null;
     p.perfectVault = false;
@@ -972,7 +1271,7 @@ export class Engine3D {
   }
 
   /* --------------------------------------------------------------------------
-   * All 8 Parkour Moves Execution
+   * 7-Move 3D Parkour Execution (lane-aware & bridge-safe!)
    * -------------------------------------------------------------------------- */
 
   _tryExecuteBufferedMove() {
@@ -983,12 +1282,18 @@ export class Engine3D {
       this._moveBufferId = null;
       return false;
     }
+    if (!this.isMoveUnlocked(moveId)) {
+      this._moveBufferId = null;
+      return false;
+    }
 
     const p = this.player;
     if (
       p.state === 'synchronize' ||
       p.state === 'leap_of_faith' ||
       p.state === 'hay_land' ||
+      p.state === 'victory_salute' ||
+      p.state === 'desync' ||
       p.state === 'mantle'
     ) {
       return false;
@@ -1003,8 +1308,7 @@ export class Engine3D {
       return false;
     }
 
-    // Anti-infinite-flight gate:
-    // Allowed if grounded, coyote, wallslide, perfectVault, OR airMove not yet used!
+    // Anti-infinite-flight gate
     const onSurface = p.grounded || this._coyoteTimer > 0 || p.state === 'wallslide' || this._wallCoyoteTimer > 0;
     if (!onSurface && !isPerfectVault && this._airMoveUsed) {
       return false;
@@ -1036,9 +1340,9 @@ export class Engine3D {
         z: nv.z
       };
       this._ignoreVault = nv;
-      this._ignoreVaultTimer = (def.duration || 0.6) + 0.14;
+      this._ignoreVaultTimer = (def.duration || 0.6) + 0.22;
 
-      // Gently nudge feet clear of vault base if approaching flush
+      // Gently lift feet clear of vault base if approaching flush (zero toe-snags)
       if (p.y < nv.y + 0.2) {
         p.y = nv.y + 0.2;
       }
@@ -1048,76 +1352,94 @@ export class Engine3D {
 
       // Perfect vault resets air chain so player can combo into an aerial trick!
       this._airMoveUsed = false;
-      this._hitstopTimer = 0.04; // Crisp 40ms micro-hitstop
+      this._hitstopTimer = 0.04;
       this._addShake(0.22);
       this.stats.perfectVaults += 1;
     } else {
       p.perfectVault = false;
       p.vaultAnchor = null;
-      // Consume 1-per-air-chain token if triggered off-ground without a vault
-      if (!onSurface) {
-        this._airMoveUsed = true;
-      } else {
-        // Also mark airborne launch so player can't chain infinite flips without touching ground/vault/wall/ledge
-        this._airMoveUsed = true;
-      }
+      this._airMoveUsed = true;
     }
 
-    // Apply unmistakably distinct 3D trajectories across all 4 move pairs:
-    //   frontflip vs sideflip | kong vs thief | backflip vs cork | reverse vs gainer
     const rightX = Math.cos(p.yaw);
     const rightZ = -Math.sin(p.yaw);
 
-    if (moveId === 'backflip') {
-      // Pure high vertical moon-arc somersault with slight backward hop
-      const hop = def.backHop || 3.2;
-      p.vx = -fwd.x * hop;
-      p.vz = -fwd.z * hop;
-      p.vy = Math.max(launchVy, 15.0);
-    } else if (moveId === 'sideflip') {
-      // Unmistakable 3D sideways lateral barrel-roll carve
+    if (moveId === 'sideflip') {
+      // Lane-aware 3D lateral barrel-roll carve — weaves stylishly ON the causeway, NEVER yeets off bridges!
       const speed = Math.max(curFwdSpeed, launchSpeed);
       const lateralInput = clamp(((this._input.right ? 1 : 0) - (this._input.left ? 1 : 0)) + this._joyX, -1, 1);
-      const dir = lateralInput < -0.15 ? -1 : 1;
-      p.sideflipDir = dir;
-      const lateralCarve = this.cameraMode === 'chase'
-        ? (Math.abs(lateralInput) > 0.15 ? lateralInput * 4.0 : dir * 2.2)
-        : dir * 1.4;
-      p.vx = fwd.x * speed + rightX * lateralCarve;
-      p.vz = fwd.z * speed + rightZ * lateralCarve;
+      const guide = this._findLandingGuide(-1.5, 11.0);
+      const guideX = guide ? guide.x : p.x;
+      const safeHalfW = guide ? Math.max(1.2, guide.w * 0.5 - 0.95) : 3.2;
+
+      let lateralCarve = 0;
+      if (Math.abs(lateralInput) > 0.15) {
+        p.sideflipDir = lateralInput < 0 ? -1 : 1;
+        lateralCarve = this.cameraMode === 'chase' ? lateralInput * 2.4 : p.sideflipDir * 1.1;
+      } else {
+        const offsetFromCenter = p.x - guideX;
+        if (Math.abs(offsetFromCenter) > 0.45) {
+          // Carve back toward the platform centerline!
+          p.sideflipDir = offsetFromCenter > 0 ? -1 : 1;
+          lateralCarve = clamp(-offsetFromCenter * 2.1, -2.0, 2.0);
+        } else {
+          p.sideflipDir = -(p.sideflipDir || -1);
+          lateralCarve = p.sideflipDir * 1.25;
+        }
+      }
+
+      let vx = fwd.x * speed + rightX * lateralCarve;
+      const vz = fwd.z * speed + rightZ * lateralCarve;
+
+      // Clamp predicted X after ~0.42s so sideflip never yeets off the bridge edge!
+      if (guide) {
+        const predX = p.x + vx * 0.42;
+        const minSafeX = guideX - safeHalfW;
+        const maxSafeX = guideX + safeHalfW;
+        if (predX < minSafeX) {
+          vx = (minSafeX - p.x) / 0.42;
+        } else if (predX > maxSafeX) {
+          vx = (maxSafeX - p.x) / 0.42;
+        }
+      }
+
+      p.vx = vx;
+      p.vz = vz;
       p.vy = launchVy;
     } else if (moveId === 'kong') {
       // Head-first high-arc Superman catapult across wide chasms
-      const speed = Math.max(curFwdSpeed, isPerfectVault ? Math.max(launchSpeed, 16.8) : Math.max(launchSpeed, 13.8));
+      const speed = Math.max(curFwdSpeed, isPerfectVault ? Math.max(launchSpeed, 18.0) : Math.max(launchSpeed, 14.2));
       p.vx = fwd.x * speed;
       p.vz = fwd.z * speed;
-      p.vy = isPerfectVault ? Math.max(launchVy, 11.8) : Math.max(launchVy, 10.4);
+      p.vy = isPerfectVault ? Math.max(launchVy, 12.6) : Math.max(launchVy, 10.8);
     } else if (moveId === 'thief') {
-      // Feet-first ultra-low razor-flat speed-skimming hurdle
-      const speed = Math.max(curFwdSpeed + 1.2, isPerfectVault ? Math.max(launchSpeed, 17.2) : Math.max(launchSpeed, 14.6));
+      // Feet-first ultra-low razor-flat speed hurdle beneath low stone archways
+      const speed = Math.max(curFwdSpeed + 1.2, isPerfectVault ? Math.max(launchSpeed, 17.4) : Math.max(launchSpeed, 14.8));
       p.vx = fwd.x * speed;
       p.vz = fwd.z * speed;
-      p.vy = isPerfectVault ? Math.min(launchVy, 7.2) : Math.min(launchVy, 6.4);
+      p.vy = isPerfectVault ? Math.min(launchVy, 7.4) : Math.min(launchVy, 6.4);
     } else if (moveId === 'reverse') {
-      // Steep vertical-axis 360° pirouette vault straight up onto upper ledges
-      const speed = isPerfectVault ? Math.min(launchSpeed, 7.6) : Math.min(launchSpeed, 6.2);
+      // Steep vertical-axis 360° pirouette vault straight up onto elevated temple balconies
+      const speed = isPerfectVault ? Math.min(launchSpeed, 8.2) : Math.min(launchSpeed, 6.6);
       p.vx = fwd.x * speed;
       p.vz = fwd.z * speed;
-      p.vy = isPerfectVault ? Math.max(launchVy, 16.2) : Math.max(launchVy, 14.6);
+      p.vy = isPerfectVault ? Math.max(launchVy, 16.8) : Math.max(launchVy, 15.6);
     } else if (moveId === 'gainer') {
-      // Wide forward-soaring laid-out moon-kick backflip across grand gorges
-      const speed = Math.max(curFwdSpeed, Math.max(launchSpeed, 13.8));
+      // Wide forward-soaring laid-out moon-kick somersault across waterfall gorges
+      const speed = Math.max(curFwdSpeed, Math.max(launchSpeed, 15.4));
       p.vx = fwd.x * speed;
       p.vz = fwd.z * speed;
-      p.vy = Math.max(launchVy, 13.2);
+      p.vy = Math.max(launchVy, 14.0);
     } else if (moveId === 'cork') {
-      // Extended diagonal J-step twisting rocket with peak aerial hangtime
-      const speed = Math.max(curFwdSpeed, Math.max(launchSpeed, 13.0));
-      p.vx = fwd.x * speed + rightX * 1.1;
-      p.vz = fwd.z * speed + rightZ * 1.1;
-      p.vy = Math.max(launchVy, 14.4);
+      // Peak-hangtime Solar Helix corkscrew — centered cleanly toward upcoming terrace (NO blind sideways drift!)
+      const speed = Math.max(curFwdSpeed, Math.max(launchSpeed, 14.8));
+      const ahead = this._findLandingGuide(1.0, 16.0);
+      const centerAssistX = ahead ? clamp((ahead.x - p.x) * 1.15, -1.6, 1.6) : 0;
+      p.vx = fwd.x * speed + centerAssistX;
+      p.vz = fwd.z * speed;
+      p.vy = Math.max(launchVy, 15.2);
     } else {
-      // frontflip & fallback: forward cannonball arc -> automatic landing roll
+      // frontflip & fallback: compact tucked forward cannonball under low lintels -> landing roll
       const speed = Math.max(curFwdSpeed, launchSpeed);
       p.vx = fwd.x * speed;
       p.vz = fwd.z * speed;
@@ -1130,7 +1452,7 @@ export class Engine3D {
     p.wallSide = 0;
     p.activeMove = moveId;
     p.state = moveId;
-    p.moveDuration = def.duration || 0.62;
+    p.moveDuration = def.duration || 0.60;
     p.moveTimer = p.moveDuration;
     p.moveProgress = 0;
     p.squashX = 0.84;
@@ -1212,28 +1534,67 @@ export class Engine3D {
   }
 
   /* --------------------------------------------------------------------------
-   * 3D Collision Detection & Swept Axis Resolution
+   * Tightened 3D Bounding-Box Collision, Ceiling Corner Nudge & Crumbling Slabs
    * -------------------------------------------------------------------------- */
+
+  _resolveCeilingHit(box, r, effH, prevY) {
+    const p = this.player;
+    const botY = box.y - box.h;
+    if (!(p.vy > 0 && prevY + effH <= botY + 0.28 && p.y + effH > botY)) return;
+
+    const minX = box.x - box.w * 0.5;
+    const maxX = box.x + box.w * 0.5;
+    const minZ = box.z - box.d * 0.5;
+    const maxZ = box.z + box.d * 0.5;
+
+    // 3D Ceiling Corner Nudge (0.35m): smoothly slip past outer overhang corners without losing momentum!
+    const nudgeLimit = cfgVal('CEILING_NUDGE');
+    const penLeft = (p.x + r) - minX;
+    const penRight = maxX - (p.x - r);
+    const penFront = (p.z + r) - minZ;
+    const penBack = maxZ - (p.z - r);
+    const minPen = Math.min(penLeft, penRight, penFront, penBack);
+
+    if (minPen > 0 && minPen <= nudgeLimit) {
+      const push = minPen + 0.02;
+      if (minPen === penLeft) {
+        p.x -= push;
+      } else if (minPen === penRight) {
+        p.x += push;
+      } else if (minPen === penFront) {
+        p.z -= push;
+      } else {
+        p.z += push;
+      }
+      return;
+    }
+
+    // Solid overhead bonk (e.g. plain Jump hitting a low stone archway lintel!)
+    p.y = botY - effH;
+    p.vy = 0;
+  }
 
   _integrateAndCollide(dt, prevY) {
     const p = this.player;
     const lvl = this.level;
     const r = cfgVal('PLAYER_RADIUS');
-    const h = cfgVal('PLAYER_HEIGHT');
+    const effH = this._getPlayerHeight();
 
     // 1. Horizontal integration (X & Z)
     p.x += p.vx * dt;
     p.z += p.vz * dt;
 
-    this._resolveHorizontalCollisions(lvl.solids, r, h, 'solid');
-    this._resolveHorizontalCollisions(lvl.vaults, r, h, 'vault');
-    this._resolveHorizontalCollisions(lvl.walls, r, h, 'wall');
+    this._resolveHorizontalCollisions(lvl.solids, r, effH, 'solid');
+    this._resolveHorizontalCollisions(lvl.crumblePlatforms, r, effH, 'crumble');
+    this._resolveHorizontalCollisions(lvl.lintels, r, effH, 'solid');
+    this._resolveHorizontalCollisions(lvl.vaults, r, effH, 'vault');
+    this._resolveHorizontalCollisions(lvl.walls, r, effH, 'wall');
 
     // 2. Vertical integration (Y)
     p.y += p.vy * dt;
     p.grounded = false;
 
-    // Resolve solids top & underside
+    // Resolve solids top & underside (with 0.35m ceiling corner nudge)
     if (Array.isArray(lvl.solids)) {
       for (let i = 0; i < lvl.solids.length; i++) {
         const s = lvl.solids[i];
@@ -1244,25 +1605,69 @@ export class Engine3D {
         if (p.x + r <= minX || p.x - r >= maxX || p.z + r <= minZ || p.z - r >= maxZ) continue;
 
         const topY = s.y;
-        const botY = s.y - s.h;
-
         if (p.vy <= 0 && prevY >= topY - 0.36 && p.y <= topY + 0.03) {
           p.y = topY;
           p.vy = 0;
           p.grounded = true;
-        } else if (p.vy > 0 && prevY + h <= botY + 0.25 && p.y + h > botY) {
-          p.y = botY - h;
-          p.vy = 0;
+        } else if (p.vy > 0) {
+          this._resolveCeilingHit(s, r, effH, prevY);
         }
       }
     }
 
-    // Resolve vaults top (unless temporarily ignored during vault clearance)
+    // Resolve crumbling ancient stone slabs (walkable while intact or shaking; triggers shake on contact!)
+    if (Array.isArray(lvl.crumblePlatforms)) {
+      for (let i = 0; i < lvl.crumblePlatforms.length; i++) {
+        const cp = lvl.crumblePlatforms[i];
+        if (cp.state === 'fallen') continue;
+        const minX = cp.x - cp.w * 0.5;
+        const maxX = cp.x + cp.w * 0.5;
+        const minZ = cp.z - cp.d * 0.5;
+        const maxZ = cp.z + cp.d * 0.5;
+        if (p.x + r <= minX || p.x - r >= maxX || p.z + r <= minZ || p.z - r >= maxZ) continue;
+
+        const topY = cp.y;
+        if (p.vy <= 0 && prevY >= topY - 0.36 && p.y <= topY + 0.03) {
+          p.y = topY;
+          p.vy = 0;
+          p.grounded = true;
+          if (cp.state === 'intact') {
+            this._triggerCrumble(cp, i);
+          }
+        } else if (p.vy > 0) {
+          this._resolveCeilingHit(cp, r, effH, prevY);
+        }
+      }
+    }
+
+    // Resolve low 3D stone archway lintels (overhead ceiling bonk on plain Jump; passable underneath for Thief/FrontFlip/SideFlip!)
+    if (Array.isArray(lvl.lintels)) {
+      for (let i = 0; i < lvl.lintels.length; i++) {
+        const ln = lvl.lintels[i];
+        const minX = ln.x - ln.w * 0.5;
+        const maxX = ln.x + ln.w * 0.5;
+        const minZ = ln.z - ln.d * 0.5;
+        const maxZ = ln.z + ln.d * 0.5;
+        if (p.x + r <= minX || p.x - r >= maxX || p.z + r <= minZ || p.z - r >= maxZ) continue;
+
+        const topY = ln.y;
+        if (p.vy <= 0 && prevY >= topY - 0.36 && p.y <= topY + 0.03) {
+          p.y = topY;
+          p.vy = 0;
+          p.grounded = true;
+        } else if (p.vy > 0) {
+          this._resolveCeilingHit(ln, r, effH, prevY);
+        }
+      }
+    }
+
+    // Resolve vaults top (clean pass-through during kong/thief/reverse with zero far-edge toe snags!)
     if (Array.isArray(lvl.vaults)) {
+      const inVaultPass = !!(p.activeMove && VAULT_MOVE_IDS.has(p.activeMove));
       for (let i = 0; i < lvl.vaults.length; i++) {
         const v = lvl.vaults[i];
         if (v === this._ignoreVault) continue;
-        if (p.perfectVault && VAULT_MOVE_IDS.has(p.activeMove)) continue;
+        if (inVaultPass && (p.perfectVault || p.moveProgress < 0.88)) continue;
 
         const minX = v.x - v.w * 0.5;
         const maxX = v.x + v.w * 0.5;
@@ -1281,7 +1686,7 @@ export class Engine3D {
 
     // Resolve one-way beams (landing from above only)
     if (Array.isArray(lvl.beams)) {
-      const margin = 0.16;
+      const margin = 0.14;
       for (let i = 0; i < lvl.beams.length; i++) {
         const b = lvl.beams[i];
         const minX = b.x - b.w * 0.5 - margin;
@@ -1299,7 +1704,7 @@ export class Engine3D {
       }
     }
 
-    // Resolve Viewpoint Eagle Perch beam as standable one-way perch
+    // Resolve Sky Perch / Viewpoint beam as standable one-way perch
     const vp = lvl.viewpoint;
     if (vp) {
       const z0 = Math.min(vp.z, typeof vp.perchZ === 'number' ? vp.perchZ : vp.z) - 0.85;
@@ -1315,20 +1720,22 @@ export class Engine3D {
     }
   }
 
-  _resolveHorizontalCollisions(list, r, h, kind) {
+  _resolveHorizontalCollisions(list, r, effH, kind) {
     if (!Array.isArray(list)) return;
     const p = this.player;
+    const inVaultPass = !!(p.activeMove && VAULT_MOVE_IDS.has(p.activeMove));
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
+      if (kind === 'crumble' && b.state === 'fallen') continue;
       if (kind === 'vault') {
         if (b === this._ignoreVault) continue;
-        if (p.perfectVault && VAULT_MOVE_IDS.has(p.activeMove)) continue;
+        if (inVaultPass && (p.perfectVault || p.moveProgress < 0.88)) continue;
       }
 
       let topY;
       let botY;
-      if (kind === 'solid') {
+      if (kind === 'solid' || kind === 'crumble') {
         topY = b.y;
         botY = b.y - b.h;
       } else {
@@ -1337,8 +1744,8 @@ export class Engine3D {
         topY = b.y + b.h;
       }
 
-      // Skip if cleanly above top surface (with small step tolerance) or below bottom
-      if (p.y >= topY - 0.18 || p.y + h <= botY + 0.05) continue;
+      // Skip if cleanly above top surface (with small step tolerance) or cleanly underneath
+      if (p.y >= topY - 0.18 || p.y + effH <= botY + 0.05) continue;
 
       const minX = b.x - b.w * 0.5;
       const maxX = b.x + b.w * 0.5;
@@ -1458,7 +1865,7 @@ export class Engine3D {
       this._wallNormalX = nx;
       this._wallNormalZ = nz;
       this._wallCoyoteTimer = 0.16;
-      this._airMoveUsed = false; // Wall contact resets air chain!
+      this._airMoveUsed = false;
       p.wallSide = nx !== 0 ? -nx : (touching.side === 'left' ? -1 : 1);
       p.state = 'wallslide';
       const cap = -cfgVal('WALL_SLIDE_MAX');
@@ -1471,74 +1878,77 @@ export class Engine3D {
 
   _tryAutoMantle(wish) {
     const p = this.player;
-    const solids = this.level && this.level.solids;
-    if (!Array.isArray(solids) || this._ledgeCooldown > 0) return false;
-    if (p.vy > 3.2) return false; // Wait until apex or descent
+    if (!this.level || this._ledgeCooldown > 0) return false;
+    if (p.vy > 3.2) return false; // Catch near apex or descent
 
     const r = cfgVal('PLAYER_RADIUS');
-    const grabMargin = 0.58;
+    const maxCatchDy = cfgVal('LEDGE_GRAB_RANGE'); // 0.85m vertical catch (generous, respects 3.75m+ high-balcony gates!)
+    const grabMargin = 0.62;
 
-    for (let i = 0; i < solids.length; i++) {
-      const s = solids[i];
-      const topY = s.y;
-      const dy = topY - p.y;
-      // Feet must be between 0.30m and 2.05m below the ledge rim
-      if (dy < 0.30 || dy > 2.05) continue;
+    const tryList = (list, isCrumble) => {
+      if (!Array.isArray(list)) return false;
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (isCrumble && s.state === 'fallen') continue;
+        const topY = s.y;
+        const dy = topY - p.y;
+        if (dy < 0.15 || dy > maxCatchDy) continue;
 
-      const minX = s.x - s.w * 0.5;
-      const maxX = s.x + s.w * 0.5;
-      const minZ = s.z - s.d * 0.5;
-      const maxZ = s.z + s.d * 0.5;
+        const minX = s.x - s.w * 0.5;
+        const maxX = s.x + s.w * 0.5;
+        const minZ = s.z - s.d * 0.5;
+        const maxZ = s.z + s.d * 0.5;
 
-      // Must not already be cleanly inside top footprint
-      const insideX = p.x > minX + 0.12 && p.x < maxX - 0.12;
-      const insideZ = p.z > minZ + 0.12 && p.z < maxZ - 0.12;
-      if (insideX && insideZ) continue;
+        const insideX = p.x > minX + 0.12 && p.x < maxX - 0.12;
+        const insideZ = p.z > minZ + 0.12 && p.z < maxZ - 0.12;
+        if (insideX && insideZ) continue;
 
-      // Must be within horizontal grab reach of rim
-      if (
-        p.x < minX - (r + grabMargin) ||
-        p.x > maxX + (r + grabMargin) ||
-        p.z < minZ - (r + grabMargin) ||
-        p.z > maxZ + (r + grabMargin)
-      ) {
-        continue;
+        if (
+          p.x < minX - (r + grabMargin) ||
+          p.x > maxX + (r + grabMargin) ||
+          p.z < minZ - (r + grabMargin) ||
+          p.z > maxZ + (r + grabMargin)
+        ) {
+          continue;
+        }
+
+        const inset = Math.min(0.52, s.w * 0.25, s.d * 0.25);
+        const targetX = clamp(p.x, minX + inset, maxX - inset);
+        const targetZ = clamp(p.z, minZ + inset, maxZ - inset);
+
+        const toLedgeX = targetX - p.x;
+        const toLedgeZ = targetZ - p.z;
+        const dotWish = toLedgeX * wish.x + toLedgeZ * wish.z;
+        if (dotWish < -0.55) continue;
+
+        // Initiate smooth automatic 3D Ledge Mantle!
+        this._mantleStart = { x: p.x, y: p.y, z: p.z };
+        this._mantleEnd = { x: targetX, y: topY, z: targetZ };
+        this._mantleDuration = cfgVal('MANTLE_DURATION');
+        this._mantleTimer = this._mantleDuration;
+        this._mantleTargetCrumble = isCrumble ? { platform: s, index: i } : null;
+        p.state = 'mantle';
+        p.mantleProgress = 0;
+        p.activeMove = null;
+        p.perfectVault = false;
+        p.vaultAnchor = null;
+        p.vx = 0;
+        p.vy = 0;
+        p.vz = 0;
+        p.grounded = false;
+        p.fallTime = 0;
+        p.fallSeverity = 0;
+        if (Math.hypot(toLedgeX, toLedgeZ) > 0.05) {
+          p.yaw = Math.atan2(-toLedgeX, -toLedgeZ);
+        }
+        this._airMoveUsed = false;
+        this._emit('step', { x: targetX, y: topY, z: targetZ, pos: { x: targetX, y: topY, z: targetZ } });
+        return true;
       }
+      return false;
+    };
 
-      // Compute clean landing spot inside the solid's top surface
-      const inset = Math.min(0.55, s.w * 0.25, s.d * 0.25);
-      const targetX = clamp(p.x, minX + inset, maxX - inset);
-      const targetZ = clamp(p.z, minZ + inset, maxZ - inset);
-
-      // Don't mantle if player is explicitly pushing strongly away from ledge
-      const toLedgeX = targetX - p.x;
-      const toLedgeZ = targetZ - p.z;
-      const dotWish = toLedgeX * wish.x + toLedgeZ * wish.z;
-      if (dotWish < -0.55) continue;
-
-      // Initiate smooth automatic 3D Ledge Mantle!
-      this._mantleStart = { x: p.x, y: p.y, z: p.z };
-      this._mantleEnd = { x: targetX, y: topY, z: targetZ };
-      this._mantleDuration = 0.22;
-      this._mantleTimer = this._mantleDuration;
-      p.state = 'mantle';
-      p.mantleProgress = 0;
-      p.activeMove = null;
-      p.perfectVault = false;
-      p.vaultAnchor = null;
-      p.vx = 0;
-      p.vy = 0;
-      p.vz = 0;
-      p.grounded = false;
-      if (Math.hypot(toLedgeX, toLedgeZ) > 0.05) {
-        p.yaw = Math.atan2(-toLedgeX, -toLedgeZ);
-      }
-      this._airMoveUsed = false; // Ledge mantle resets air chain!
-      this._emit('step', { x: targetX, y: topY, z: targetZ, pos: { x: targetX, y: topY, z: targetZ } });
-      return true;
-    }
-
-    return false;
+    return tryList(this.level.solids, false) || tryList(this.level.crumblePlatforms, true);
   }
 
   _stepMantle(dt) {
@@ -1547,7 +1957,6 @@ export class Engine3D {
     const t = clamp(1 - this._mantleTimer / this._mantleDuration, 0, 1);
     p.mantleProgress = t;
 
-    // Two-phase curve: rise fast vertically first, then pull cleanly onto top
     const upT = Math.min(1, t * 1.45);
     const easeUp = 1 - Math.pow(1 - upT, 2);
     const pullT = clamp((t - 0.22) / 0.78, 0, 1);
@@ -1568,10 +1977,14 @@ export class Engine3D {
       this._coyoteTimer = cfgVal('COYOTE_TIME');
       this._airMoveUsed = false;
 
-      // Preserve smooth parkour momentum out of mantle
+      if (this._mantleTargetCrumble) {
+        this._triggerCrumble(this._mantleTargetCrumble.platform, this._mantleTargetCrumble.index);
+        this._mantleTargetCrumble = null;
+      }
+
       const fwd = yawForward(p.yaw);
-      p.vx = fwd.x * 4.2;
-      p.vz = fwd.z * 4.2;
+      p.vx = fwd.x * 4.6;
+      p.vz = fwd.z * 4.6;
       this._emit('land', {
         x: p.x,
         y: p.y,
@@ -1584,15 +1997,14 @@ export class Engine3D {
 
   _handleLanding(prevVy) {
     const p = this.player;
-    const hard = prevVy < -15.5;
-    p.squashX = hard ? 1.24 : 1.12;
-    p.squashY = hard ? 0.76 : 0.88;
-    if (hard) this._addShake(0.14);
+    const hard = prevVy < -14.5;
+    p.squashX = hard ? 1.26 : 1.12;
+    p.squashY = hard ? 0.74 : 0.88;
+    if (hard) this._addShake(0.16);
 
     const horizSpeed = Math.hypot(p.vx, p.vz);
     const wasFrontflip = p.activeMove === 'frontflip';
 
-    // End active move on landing (except let frontflip flow straight into parkour roll!)
     if (p.activeMove) {
       p.activeMove = null;
       p.perfectVault = false;
@@ -1601,7 +2013,7 @@ export class Engine3D {
       p.moveProgress = 0;
     }
 
-    if (wasFrontflip || (hard && horizSpeed > 4.2)) {
+    if (wasFrontflip || (hard && horizSpeed > 3.8)) {
       p.state = 'roll';
       this._rollTimer = this._rollDuration;
     }
@@ -1623,7 +2035,6 @@ export class Engine3D {
     const runSpeed = cfgVal('RUN_SPEED');
     p.speedRatio = clamp(horizSpeed / sprintSpeed, 0, 1.5);
 
-    // Smooth character facing yaw toward movement direction
     if (!p.activeMove && p.state !== 'wallslide') {
       if (wishMag > 0.1) {
         const targetYaw = Math.atan2(-wish.x, -wish.z);
@@ -1635,7 +2046,6 @@ export class Engine3D {
     }
     p.facing = Math.cos(p.yaw) >= 0 ? 1 : -1;
 
-    // Ground footstep cadence
     if (p.grounded && horizSpeed > 1.2 && p.state !== 'roll') {
       p.runCycle += horizSpeed * dt * 1.18;
       const halfCycle = Math.floor(p.runCycle / Math.PI);
@@ -1652,7 +2062,6 @@ export class Engine3D {
       p.runCycle = approach(p.runCycle, Math.round(p.runCycle / Math.PI) * Math.PI, 6 * dt);
     }
 
-    // Core state selection when not in a move/roll/wallslide
     if (!p.activeMove && p.state !== 'roll' && p.state !== 'wallslide') {
       if (p.grounded) {
         if (horizSpeed > runSpeed * 1.04) {
@@ -1669,14 +2078,16 @@ export class Engine3D {
   }
 
   /* --------------------------------------------------------------------------
-   * Viewpoint Synchronization & Leap of Faith
+   * Sky Perch Summit Call, Canopy Plunge & 2.2s Hero-Orbit Victory Salute
    * -------------------------------------------------------------------------- */
 
   _canLaunchLeapOfFaith() {
     const p = this.player;
     const vp = this.level && this.level.viewpoint;
     if (!vp || !vp.synced || this.completed) return false;
-    if (p.state === 'leap_of_faith' || p.state === 'hay_land') return false;
+    if (p.state === 'leap_of_faith' || p.state === 'hay_land' || p.state === 'victory_salute' || p.state === 'desync') {
+      return false;
+    }
     if (p.state === 'synchronize') {
       return this._syncTimer >= this._syncDuration - 0.35;
     }
@@ -1693,7 +2104,6 @@ export class Engine3D {
       p.state = 'idle';
       p.moveProgress = 0;
 
-      // If player is already holding forward or jump at end of sync, dive smoothly!
       if (
         this._input.forward ||
         this._input.jump ||
@@ -1714,7 +2124,6 @@ export class Engine3D {
     const hayZ = typeof vp.hayZ === 'number' ? vp.hayZ : (vp.z - 12);
     const grav = cfgVal('GRAVITY');
 
-    // Compute exact ballistic trajectory into the Hay Bed!
     const popVy = 5.4;
     const dropH = Math.max(1.0, p.y - (hayY + 0.35));
     const totalT = (popVy + Math.sqrt(popVy * popVy + 2 * grav * dropH)) / grav;
@@ -1730,12 +2139,14 @@ export class Engine3D {
     p.vaultAnchor = null;
     p.state = 'leap_of_faith';
     p.moveProgress = 0;
+    p.fallTime = 0;
+    p.fallSeverity = 0;
 
     this._readyForLeap = false;
     this._leapElapsed = 0;
     this._leapTotalTime = totalT;
     this._slowMoScale = 0.42;
-    this._slowMoTimer = 0.26; // Iconic slow-mo eagle spread at apex!
+    this._slowMoTimer = 0.26;
 
     const pos = { x: p.x, y: p.y, z: p.z };
     this._emit('leap_of_faith', { viewpoint: vp, x: p.x, y: p.y, z: p.z, pos });
@@ -1762,7 +2173,7 @@ export class Engine3D {
     p.z += p.vz * dt;
 
     const hayY = vp && typeof vp.hayY === 'number' ? vp.hayY : -10;
-    if (this._leapElapsed >= this._leapTotalTime || p.y <= hayY + 0.55) {
+    if (this._leapElapsed >= this._leapTotalTime || p.y <= hayY + 0.45) {
       this._enterHayLand();
     }
   }
@@ -1775,7 +2186,7 @@ export class Engine3D {
     const hayZ = vp && typeof vp.hayZ === 'number' ? vp.hayZ : p.z;
 
     p.x = hayX;
-    p.y = hayY + 0.25;
+    p.y = hayY; // Flush contact on landing bed floor!
     p.z = hayZ;
     p.vx = 0;
     p.vy = 0;
@@ -1783,10 +2194,12 @@ export class Engine3D {
     p.grounded = true;
     p.state = 'hay_land';
     p.moveProgress = 0;
+    p.fallTime = 0;
+    p.fallSeverity = 0;
     p.squashX = 1.28;
     p.squashY = 0.72;
 
-    this._hayLandTimer = 0.85;
+    this._hayLandTimer = cfgVal('HAY_BOUNCE_TIME'); // 0.55s petal explosion
     this._addShake(0.28);
 
     const pos = { x: p.x, y: p.y, z: p.z };
@@ -1795,10 +2208,49 @@ export class Engine3D {
 
   _stepHayLand(dt) {
     const p = this.player;
+    const dur = Math.max(0.1, cfgVal('HAY_BOUNCE_TIME'));
     this._hayLandTimer = Math.max(0, this._hayLandTimer - dt);
-    p.moveProgress = clamp(1 - this._hayLandTimer / 0.85, 0, 1);
+    p.moveProgress = clamp(1 - this._hayLandTimer / dur, 0, 1);
 
-    if (this._hayLandTimer <= 0 && !this.completed) {
+    if (this._hayLandTimer <= 0) {
+      this._enterVictorySalute();
+    }
+  }
+
+  _enterVictorySalute() {
+    const p = this.player;
+    p.state = 'victory_salute';
+    p.yaw = 0;
+    p.facing = 1;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 0;
+    p.grounded = true;
+    p.moveProgress = 0;
+    p.squashX = 0.94;
+    p.squashY = 1.08;
+
+    this._victoryTimer = cfgVal('VICTORY_SALUTE_DURATION'); // 2.2s hero-orbit beat
+
+    const pos = { x: p.x, y: p.y, z: p.z };
+    this._emit('victory_salute', {
+      levelIndex: this.levelIndex,
+      level: this.level,
+      duration: this._victoryTimer,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      pos
+    });
+  }
+
+  _stepVictorySalute(dt) {
+    const p = this.player;
+    const dur = Math.max(0.1, cfgVal('VICTORY_SALUTE_DURATION'));
+    this._victoryTimer = Math.max(0, this._victoryTimer - dt);
+    p.moveProgress = clamp(1 - this._victoryTimer / dur, 0, 1);
+
+    if (this._victoryTimer <= 0 && !this.completed) {
       this.completed = true;
       this.stats.score += 500;
       this._updateGrade();
@@ -1817,7 +2269,7 @@ export class Engine3D {
   }
 
   /* --------------------------------------------------------------------------
-   * Sensors, Pickups, Checkpoints, Hazards & Respawn
+   * Sensors, Shrines, Pickups, Checkpoints, Shrunk Hazards & Desync Dissolve
    * -------------------------------------------------------------------------- */
 
   _updateSensors() {
@@ -1841,8 +2293,6 @@ export class Engine3D {
     for (let i = 0; i < lvl.vaults.length; i++) {
       const v = lvl.vaults[i];
       if (v === this._ignoreVault) continue;
-
-      // Vertical alignment: feet roughly near vault base or top
       if (p.y < v.y - 1.15 || p.y > v.y + v.h + 0.75) continue;
 
       const minX = v.x - v.w * 0.5;
@@ -1855,7 +2305,6 @@ export class Engine3D {
       const distXZ = Math.hypot(p.x - cx, p.z - cz);
       if (distXZ > range) continue;
 
-      // Vault should be ahead of or beneath the player along facing direction
       const toX = v.x - p.x;
       const toZ = v.z - p.z;
       const dotFwd = toX * fwd.x + toZ * fwd.z;
@@ -1892,6 +2341,47 @@ export class Engine3D {
     return null;
   }
 
+  _checkShrines() {
+    const shrines = this.level && this.level.shrines;
+    if (!Array.isArray(shrines) || shrines.length === 0) return;
+    const p = this.player;
+
+    for (let i = 0; i < shrines.length; i++) {
+      const sh = shrines[i];
+      if (sh.unlocked) continue;
+      if (
+        Math.hypot(p.x - sh.x, p.z - sh.z) <= 2.5 &&
+        Math.abs(p.y - sh.y) <= 2.4
+      ) {
+        sh.unlocked = true;
+        if (sh.moveId) {
+          p.unlockedMoves[sh.moveId] = true;
+        }
+        this.stats.score += 150;
+        this.stats.flow = clamp(this.stats.flow + 0.16, 0, 1);
+        this._updateGrade();
+
+        const pos = { x: sh.x, y: sh.y + 1.2, z: sh.z };
+        this._emit('unlock_move', {
+          moveId: sh.moveId,
+          move: getMoveDef(sh.moveId),
+          shrine: sh,
+          index: i,
+          levelIndex: this.levelIndex,
+          loreKey: sh.loreKey || null,
+          x: pos.x,
+          y: pos.y,
+          z: pos.z,
+          pos
+        });
+
+        if (sh.loreKey) {
+          this._emitLore(sh.loreKey, 'shrine', sh);
+        }
+      }
+    }
+  }
+
   _checkRelics() {
     const relics = this.level && this.level.relics;
     if (!Array.isArray(relics)) return;
@@ -1904,10 +2394,10 @@ export class Engine3D {
       const dx = p.x - r.x;
       const dy = py - r.y;
       const dz = p.z - r.z;
-      if (dx * dx + dy * dy + dz * dz <= 1.7 * 1.7) {
+      if (dx * dx + dy * dy + dz * dz <= 1.75 * 1.75) {
         r.collected = true;
         this.stats.relicsCollected += 1;
-        const gained = Math.round(250 * this.stats.multiplier);
+        const gained = Math.round(cfgVal('RELIC_SCORE') * this.stats.multiplier);
         this.stats.score += gained;
         this.stats.comboTimer = Math.max(this.stats.comboTimer, cfgVal('COMBO_WINDOW') * 0.85);
         this.stats.flow = clamp(this.stats.flow + 0.18, 0, 1);
@@ -1918,11 +2408,16 @@ export class Engine3D {
           collected: this.stats.relicsCollected,
           total: this.stats.relicsTotal,
           score: gained,
+          loreKey: r.loreKey || null,
           x: r.x,
           y: r.y,
           z: r.z,
           pos: { x: r.x, y: r.y, z: r.z }
         });
+
+        if (r.loreKey) {
+          this._emitLore(r.loreKey, 'relic', r);
+        }
       }
     }
   }
@@ -1947,11 +2442,16 @@ export class Engine3D {
         this._emit('checkpoint', {
           checkpoint: cp,
           index: i,
+          loreKey: cp.loreKey || null,
           x: cp.x,
           y: cp.y,
           z: cp.z,
           pos: { x: cp.x, y: cp.y, z: cp.z }
         });
+
+        if (cp.loreKey) {
+          this._emitLore(cp.loreKey, 'checkpoint', cp);
+        }
       }
     }
   }
@@ -1960,8 +2460,6 @@ export class Engine3D {
     const vp = this.level && this.level.viewpoint;
     if (!vp || this.completed) return;
     const p = this.player;
-
-    // If player synced viewpoint and jumped manually into the Hay Bed, complete cleanly!
     if (!vp.synced) return;
 
     const halfW = (vp.hayW || 3.6) * 0.5 + 1.1;
@@ -1980,62 +2478,66 @@ export class Engine3D {
   _checkHazardsAndAbyss() {
     const p = this.player;
     const lvl = this.level;
-    if (!lvl) return;
+    if (!lvl || p.state === 'desync') return;
 
     // 1. Abyss fall
     if (p.y < this._abyssY) {
-      this._desyncAndRespawn('abyss');
+      this._beginDesync('abyss');
       return;
     }
 
-    // 2. 3D Hazards (thorns / spikes)
+    // 2. Player-favorable 3D Hazards (shrunk inward by 24% on X, Z, and top Y!)
     if (p.invulnTimer > 0 || !Array.isArray(lvl.hazards)) return;
 
-    // Compute tucked hurtbox during frontflip / sideflip / aerials so flips cleanly clear low thorns!
     let r = cfgVal('PLAYER_RADIUS') * 0.85;
     let bottomLift = 0;
-    const h = cfgVal('PLAYER_HEIGHT');
+    const effH = this._getPlayerHeight();
 
     if (p.activeMove && p.moveProgress >= 0.08 && p.moveProgress <= 0.90) {
       if (p.activeMove === 'frontflip') {
         bottomLift = 0.72;
       } else if (p.activeMove === 'sideflip') {
-        bottomLift = 0.65;
-        r *= 0.75;
+        bottomLift = 0.68;
+        r *= 0.78;
       } else if (p.activeMove === 'thief' || p.activeMove === 'kong') {
-        bottomLift = 0.46;
+        bottomLift = 0.48;
       } else if (p.activeMove === 'gainer' || p.activeMove === 'cork') {
-        bottomLift = 0.52;
+        bottomLift = 0.56;
       }
     }
 
     const px0 = p.x - r;
     const px1 = p.x + r;
     const py0 = p.y + bottomLift;
-    const py1 = p.y + h;
+    const py1 = p.y + effH;
     const pz0 = p.z - r;
     const pz1 = p.z + r;
 
-    const inset = 0.14;
+    const shrink = cfgVal('HAZARD_SHRINK'); // 0.24 (24% inward shrink on X, Z, and top Y)
+    const keep = 1 - shrink;
+
     for (let i = 0; i < lvl.hazards.length; i++) {
       const hz = lvl.hazards[i];
-      const hx0 = hz.x - hz.w * 0.5 + inset;
-      const hx1 = hz.x + hz.w * 0.5 - inset;
+      const halfW = hz.w * 0.5 * keep;
+      const halfD = hz.d * 0.5 * keep;
+      const hx0 = hz.x - halfW;
+      const hx1 = hz.x + halfW;
       const hy0 = hz.y;
-      const hy1 = hz.y + hz.h - 0.10;
-      const hz0 = hz.z - hz.d * 0.5 + inset;
-      const hz1 = hz.z + hz.d * 0.5 - inset;
+      const hy1 = hz.y + hz.h * keep;
+      const hz0 = hz.z - halfD;
+      const hz1 = hz.z + halfD;
 
       if (boxesOverlap3D(px0, py0, pz0, px1, py1, pz1, hx0, hy0, hz0, hx1, hy1, hz1)) {
-        this._desyncAndRespawn('hazard');
+        this._beginDesync('hazard');
         return;
       }
     }
   }
 
-  _desyncAndRespawn(reason) {
+  _beginDesync(reason) {
     const p = this.player;
     const oldPos = { x: p.x, y: p.y, z: p.z };
+    const dissolveDur = cfgVal('DESYNC_DISSOLVE_DURATION'); // 0.65s shard dissolve
 
     p.health = Math.max(0, p.health - 1);
     const refilled = p.health <= 0;
@@ -2043,8 +2545,9 @@ export class Engine3D {
       p.health = p.maxHealth;
     }
     p.sync = p.health;
-    p.desyncFlash = 0.48;
-    p.invulnTimer = 1.25;
+    p.desyncFlash = dissolveDur;
+    p.desyncTimer = dissolveDur;
+    p.invulnTimer = cfgVal('INVULN_DURATION') + dissolveDur;
 
     this.stats.desyncs += 1;
     this.stats.combo = 0;
@@ -2053,17 +2556,11 @@ export class Engine3D {
     this.stats.multiplier = 1;
     this.stats.flow = Math.max(0, this.stats.flow - 0.35);
 
-    // Respawn cleanly at latest Checkpoint (or spawn)
-    p.x = this._respawnPoint.x;
-    p.y = this._respawnPoint.y + 0.05;
-    p.z = this._respawnPoint.z;
     p.vx = 0;
     p.vy = 0;
     p.vz = 0;
-    p.yaw = 0;
-    p.facing = 1;
-    p.grounded = true;
-    p.state = 'idle';
+    p.grounded = false;
+    p.state = 'desync';
     p.activeMove = null;
     p.perfectVault = false;
     p.vaultAnchor = null;
@@ -2077,20 +2574,56 @@ export class Engine3D {
     this._moveBufferId = null;
     this._moveBufferTimer = 0;
     this._jumpBufferTimer = 0;
-    this._coyoteTimer = cfgVal('COYOTE_TIME');
     this._addShake(0.38);
 
     this._emit('desync', {
       reason,
+      dissolving: true,
+      duration: dissolveDur,
       health: p.health,
       refilled,
-      respawned: true,
+      respawned: false,
       x: oldPos.x,
       y: oldPos.y,
       z: oldPos.z,
       pos: oldPos,
       respawn: { ...this._respawnPoint }
     });
+  }
+
+  _stepDesync(dt) {
+    const p = this.player;
+    const dur = Math.max(0.05, cfgVal('DESYNC_DISSOLVE_DURATION'));
+    p.desyncTimer = Math.max(0, (p.desyncTimer || 0) - dt);
+    p.moveProgress = clamp(1 - p.desyncTimer / dur, 0, 1);
+
+    if (p.desyncTimer <= 0) {
+      // Respawn cleanly flush on latest Checkpoint (or spawn) & restore crumbling slabs
+      p.x = this._respawnPoint.x;
+      p.y = this._respawnPoint.y;
+      p.z = this._respawnPoint.z;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.yaw = 0;
+      p.facing = 1;
+      p.grounded = true;
+      p.state = 'idle';
+      p.moveProgress = 0;
+      p.fallTime = 0;
+      p.fallSeverity = 0;
+      p.invulnTimer = cfgVal('INVULN_DURATION');
+      this._coyoteTimer = cfgVal('COYOTE_TIME');
+      this._resetCrumblePlatforms();
+
+      const pos = { x: p.x, y: p.y, z: p.z };
+      this._emit('respawn', {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        pos
+      });
+    }
   }
 
   _updateComboAndFlow(dt) {
@@ -2108,14 +2641,14 @@ export class Engine3D {
     const horizSpeed = Math.hypot(this.player.vx, this.player.vz);
     if (horizSpeed > cfgVal('RUN_SPEED') * 0.75) {
       this.stats.flow = clamp(this.stats.flow + 0.04 * dt, 0, 1);
-    } else if (!this.player.activeMove && this.player.state !== 'synchronize') {
+    } else if (!this.player.activeMove && this.player.state !== 'synchronize' && this.player.state !== 'victory_salute') {
       this.stats.flow = Math.max(0, this.stats.flow - 0.14 * dt);
     }
   }
 
   _updateGrade() {
     const mastered = this.stats.movesMastered.size;
-    const totalMoves = Array.isArray(MOVE_ORDER) && MOVE_ORDER.length ? MOVE_ORDER.length : 8;
+    const totalMoves = Array.isArray(MOVE_ORDER) && MOVE_ORDER.length ? MOVE_ORDER.length : 7;
     const relRatio = this.stats.relicsTotal > 0 ? this.stats.relicsCollected / this.stats.relicsTotal : 1;
     const pts =
       (mastered / totalMoves) * 50 +
@@ -2133,7 +2666,7 @@ export class Engine3D {
   }
 
   /* --------------------------------------------------------------------------
-   * Cinematic 3D Dual-Mode Camera
+   * Cinematic 3D Dual-Mode Camera (Including Low-Angle Victory Hero Orbit!)
    * -------------------------------------------------------------------------- */
 
   _snapCameraImmediate() {
@@ -2159,10 +2692,9 @@ export class Engine3D {
     const p = this.player;
     const vp = this.level && this.level.viewpoint;
 
-    // 1. Full 360° Orbital Viewpoint Synchronization Sweep!
+    // 1. Full 360° Orbital Summit Call Sweep!
     if (p.state === 'synchronize') {
       const t = clamp(this._syncTimer / this._syncDuration, 0, 1);
-      // Smoothly ease in & out across a complete 2π revolution around the perched Baboon Assassin
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       const angle = eased * Math.PI * 2;
       const radius = 10.0;
@@ -2182,7 +2714,7 @@ export class Engine3D {
       };
     }
 
-    // 2. Dramatic Leap of Faith camera
+    // 2. Dramatic Canopy Plunge camera
     if (p.state === 'leap_of_faith') {
       const hayX = vp && typeof vp.hayX === 'number' ? vp.hayX : p.x;
       const hayY = vp && typeof vp.hayY === 'number' ? vp.hayY : (p.y - 10);
@@ -2209,23 +2741,45 @@ export class Engine3D {
       };
     }
 
-    // 3. Hay Bed celebratory settle
+    // 3. Landing Bed blossom explosion impact beat (0.55s)
     if (p.state === 'hay_land') {
       if (this.cameraMode === 'side') {
         return {
-          pos: { x: p.x + 12.0, y: p.y + 3.0, z: p.z + 1.0 },
-          lookAt: { x: p.x, y: p.y + 1.1, z: p.z },
+          pos: { x: p.x + 11.5, y: p.y + 2.8, z: p.z + 1.0 },
+          lookAt: { x: p.x, y: p.y + 1.0, z: p.z },
           fov: 54
         };
       }
       return {
-        pos: { x: p.x + 3.6, y: p.y + 3.0, z: p.z + 6.4 },
-        lookAt: { x: p.x, y: p.y + 1.1, z: p.z },
+        pos: { x: p.x + 3.4, y: p.y + 2.8, z: p.z + 6.2 },
+        lookAt: { x: p.x, y: p.y + 1.0, z: p.z },
         fov: 56
       };
     }
 
-    // 4. Dramatic 3D Side-Profile Diorama Camera ('side')
+    // 4. Heroic 2.2s Post-Landing Low-Angle Victory Salute Orbit!
+    if (p.state === 'victory_salute') {
+      const t = clamp(p.moveProgress, 0, 1);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const angle = -0.58 + eased * 1.42;
+      const radius = 5.6 - eased * 1.1;
+      const camY = p.y + 1.5 + Math.sin(t * Math.PI) * 0.45;
+      return {
+        pos: {
+          x: p.x + Math.sin(angle) * radius,
+          y: camY,
+          z: p.z - Math.cos(angle) * radius
+        },
+        lookAt: {
+          x: p.x,
+          y: p.y + 1.15,
+          z: p.z
+        },
+        fov: 48 - eased * 4
+      };
+    }
+
+    // 5. Dramatic 3D Side-Profile Diorama Camera ('side')
     if (this.cameraMode === 'side') {
       const speedSurge = clamp(p.speedRatio * 4.5 + this.stats.flow * 2.5, 0, 7);
       const zLead = clamp(p.vz * 0.14, -2.5, 1.5);
@@ -2244,7 +2798,7 @@ export class Engine3D {
       };
     }
 
-    // 5. Iconic Third-Person Assassin Chase Camera ('chase')
+    // 6. Third-Person Sun-Runner Chase Camera ('chase')
     const oy = this._camOrbitYaw;
     const op = this._camOrbitPitch;
     const dist = 8.2;
@@ -2253,12 +2807,10 @@ export class Engine3D {
     const offsetX = Math.sin(oy) * dist;
     const offsetZ = Math.cos(oy) * dist;
 
-    // Smooth velocity look-ahead down -Z and gentle vertical anticipation
     const lookAheadX = clamp(p.vx * 0.22, -2.4, 2.4);
     const lookAheadZ = -4.6 + clamp(p.vz * 0.22, -4.0, 2.2);
     const lookAheadY = 1.55 + clamp(p.vy * 0.075, -1.1, 1.6);
 
-    // Dynamic FOV surge (58 -> 68) on sprints, perfect vaults & aerial flips
     const moveFovBoost = p.activeMove
       ? (p.perfectVault || p.activeMove === 'cork' || p.activeMove === 'gainer' ? 6.5 : 4.0)
       : 0;
@@ -2286,7 +2838,6 @@ export class Engine3D {
   _updateCamera(dt) {
     const p = this.player;
 
-    // Softly recenter user camera orbit while running
     if (this._camOrbitHoldTimer > 0) {
       this._camOrbitHoldTimer = Math.max(0, this._camOrbitHoldTimer - dt);
     } else {
@@ -2298,8 +2849,8 @@ export class Engine3D {
     }
 
     const target = this._computeCameraTarget();
-    const posRate = p.state === 'synchronize' ? 10 : 7.2;
-    const lookRate = p.state === 'synchronize' ? 12 : 9.5;
+    const posRate = (p.state === 'synchronize' || p.state === 'victory_salute') ? 8.5 : 7.2;
+    const lookRate = (p.state === 'synchronize' || p.state === 'victory_salute') ? 10.5 : 9.5;
 
     this._camBasePos.x = expLerp(this._camBasePos.x, target.pos.x, posRate, dt);
     this._camBasePos.y = expLerp(this._camBasePos.y, target.pos.y, posRate * 0.85, dt);
@@ -2311,7 +2862,6 @@ export class Engine3D {
 
     this.camera.fov = expLerp(this.camera.fov, target.fov, 5.5, dt);
 
-    // High-frequency damped camera shake (in meters, applied by renderer)
     if (this._shakeMag > 0.003) {
       this._shakePhase += dt * 58;
       this._shakeMag *= Math.exp(-12 * dt);

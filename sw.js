@@ -1,4 +1,4 @@
-const CACHE_NAME = 'babuino-3d-v3';
+const CACHE_NAME = 'babuino-3d-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -6,8 +6,8 @@ const PRECACHE_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './assets/styles.css',
-  './assets/bundle.js'
+  './assets/styles.css?v=20',
+  './assets/bundle.js?v=20'
 ];
 
 self.addEventListener('install', (event) => {
@@ -34,6 +34,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function networkFirst(req, fallbackKeys) {
+  return fetch(req, { cache: 'no-cache' })
+    .then((res) => {
+      if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+      }
+      return res;
+    })
+    .catch(() =>
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        if (fallbackKeys && fallbackKeys.length) {
+          return fallbackKeys.reduce(
+            (p, key) => p.then((hit) => hit || caches.match(key, { ignoreSearch: true })),
+            Promise.resolve(null)
+          );
+        }
+        return undefined;
+      })
+    );
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -41,24 +64,27 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Network-First for navigations, HTML, JS, CSS, and manifest so mobile browsers
+  // NEVER stay stuck on a stale cached bundle, while retaining full offline fallback!
   if (req.mode === 'navigate') {
-    event.respondWith(
-      caches.match('./index.html', { ignoreSearch: true }).then((cached) => {
-        if (cached) return cached;
-        return fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => caches.match('./', { ignoreSearch: true }));
-      })
-    );
+    event.respondWith(networkFirst(req, ['./index.html', './']));
     return;
   }
 
+  const pathname = url.pathname.toLowerCase();
+  const isCoreAsset =
+    pathname.endsWith('.html') ||
+    pathname.endsWith('.js') ||
+    pathname.endsWith('.css') ||
+    pathname.endsWith('.webmanifest') ||
+    pathname.endsWith('/');
+
+  if (isCoreAsset) {
+    event.respondWith(networkFirst(req, null));
+    return;
+  }
+
+  // Static icons / media: cache-first with network refresh fallback
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;

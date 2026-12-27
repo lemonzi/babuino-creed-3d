@@ -1,13 +1,13 @@
-// Animus 3D HUD, Title Screen, Codex/Pause & Sequence Synchronized Overlays
-// for "Creed of the Canopy 3D: Babuino" — ES Module, zero external URLs, zero emojis.
+// Animus 3D HUD, Title Screen, Memory Briefing, Progressive Tutorial,
+// Codex/Pause & Sequence Synchronized Epilogue Overlays
+// for "Creed of the Canopy 3D: Babuino" v2.0 — ES Module, zero external URLs, zero emojis.
 
 import { CFG, MOVE_ORDER, MOVES } from './config.js';
 import { LEVELS } from './levels.js';
 import { BaboonSprites } from './sprites.js';
-import { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText } from './i18n.js';
+import { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText, getLoreWhisper } from './i18n.js';
 
 const DEFAULT_ORDER = [
-  'backflip',
   'frontflip',
   'sideflip',
   'kong',
@@ -18,18 +18,16 @@ const DEFAULT_ORDER = [
 ];
 
 const FALLBACK_MOVES = {
-  backflip: { id: 'backflip', name: 'Backflip', creedTitle: 'Shadow Recoil', key: '1', altKey: 'Q', category: 'flip', description: 'High vertical backward somersault to scale ledges.' },
-  frontflip: { id: 'frontflip', name: 'Front Flip', creedTitle: 'Forward Vault', key: '2', altKey: 'Z', category: 'flip', description: 'Speed-preserving forward somersault over low thorns.' },
-  sideflip: { id: 'sideflip', name: 'Side Flip', creedTitle: 'Canopy Barrel', key: '3', altKey: 'X', category: 'flip', description: 'Compact sideways tuck to slip past tight hazards.' },
-  kong: { id: 'kong', name: 'Kong', creedTitle: 'Primate Surge', key: '4', altKey: 'K', category: 'vault', description: 'Explosive hands-first dive vault across wide chasms.' },
-  reverse: { id: 'reverse', name: 'Reverse', creedTitle: 'Crimson Turn', key: '5', altKey: 'R', category: 'vault', description: '360 backward-spin vault with high upward lift.' },
-  gainer: { id: 'gainer', name: 'Gainer', creedTitle: 'Moon Arc', key: '6', altKey: 'G', category: 'trick', description: 'Forward-traveling backflip across grand temple gaps.' },
-  cork: { id: 'cork', name: 'Cork', creedTitle: 'Eagle Helix', key: '7', altKey: 'C', category: 'trick', description: 'Twisting off-axis aerial with peak hangtime & sync.' },
-  thief: { id: 'thief', name: 'Thief', creedTitle: 'Phantom Glide', key: '8', altKey: 'T', category: 'vault', description: 'Legs-first speed vault preserving maximum ground flow.' }
+  frontflip: { id: 'frontflip', name: 'Front Flip', creedTitle: 'Crimson Roll', key: '1', altKey: 'Z', category: 'flip', description: 'Speed-preserving forward somersault over briars and beneath low archways.' },
+  sideflip: { id: 'sideflip', name: 'Side Flip', creedTitle: 'Canopy Barrel', key: '2', altKey: 'X', category: 'flip', description: 'Compact sideways tuck to weave past temple spikes and pillar slaloms.' },
+  kong: { id: 'kong', name: 'Kong', creedTitle: 'Primate Surge', key: '3', altKey: 'K', category: 'vault', description: 'Explosive hands-first dive vault across wide chasms.' },
+  reverse: { id: 'reverse', name: 'Reverse', creedTitle: 'Whirlwind Feint', key: '4', altKey: 'R', category: 'vault', description: '360 backward-spin vault delivering high upward lift onto temple balconies.' },
+  gainer: { id: 'gainer', name: 'Gainer', creedTitle: 'Moon-Kick Arc', key: '5', altKey: 'G', category: 'trick', description: 'Forward-soaring moon-kick aerial across wide waterfall gorges.' },
+  cork: { id: 'cork', name: 'Cork', creedTitle: 'Solar Helix', key: '6', altKey: 'C', category: 'trick', description: 'Twisting off-axis aerial with peak hangtime and combo flow.' },
+  thief: { id: 'thief', name: 'Thief', creedTitle: 'Phantom Stride', key: '7', altKey: 'T', category: 'vault', description: 'Razor-low legs-first speed hurdle that skims under stone lintels.' }
 };
 
 const SHORT_NAMES = {
-  backflip: 'Backflip',
   frontflip: 'Front Flip',
   sideflip: 'Side Flip',
   kong: 'Kong',
@@ -42,26 +40,27 @@ const SHORT_NAMES = {
 const VAULT_MOVE_IDS = { kong: true, reverse: true, thief: true };
 
 const FALLBACK_LEVELS = [
-  { index: 0, name: 'Sequence I: Dawn of the Canopy', subtitle: 'Sunlit Mayan treetops & ancient stonework', theme: 'dawn' },
-  { index: 1, name: 'Sequence II: Emerald Aqueduct', subtitle: 'Cascading waterfalls & soaring stone arches', theme: 'aqueduct' },
-  { index: 2, name: 'Sequence III: Crimson Eagle Sanctum', subtitle: 'Torchlit twilight citadel & grand Eagle Spire', theme: 'sanctum' }
+  { index: 0, name: 'Chapter I: Sunlit Canopy Steps', subtitle: 'Moss-swallowed limestone stairs — Awaken the Seven Solar Shrines', theme: 'dawn' },
+  { index: 1, name: 'Chapter II: Jade Cascade Viaducts', subtitle: 'Hanging ochre facades & red-iron trusses — Crumbling spans & twin waterfalls', theme: 'aqueduct' },
+  { index: 2, name: 'Chapter III: Amber Crown Spire', subtitle: 'Torchlit battlements & root-woven arches — Rekindle the Crown Beacon', theme: 'sanctum' }
 ];
 
 const ROMANS = ['I', 'II', 'III', 'IV', 'V'];
 
 const THEME_LABELS = {
-  dawn: 'Dawn Canopy',
-  aqueduct: 'Emerald Aqueduct',
-  sanctum: 'Crimson Sanctum'
+  dawn: 'Sunlit Steps',
+  aqueduct: 'Jade Cascades',
+  sanctum: 'Amber Spire'
 };
 
-// Crisp inline SVG icons (zero emojis)
+// Crisp inline SVG icons (zero emojis — original Golden Sun-Spiral & Jade Talisman emblems)
 function fallbackCrestSvg() {
   return (
     '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
-    '<path d="M32 4 L52 54 L41 54 L32 30 L23 54 L12 54 Z" stroke="currentColor" stroke-width="2.6" fill="rgba(230,184,92,0.16)"/>' +
-    '<path d="M22 44 L32 36 L42 44 L32 58 Z" fill="#c92a2a" stroke="currentColor" stroke-width="1.6"/>' +
-    '<circle cx="32" cy="20" r="3" fill="currentColor"/>' +
+    '<circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2.2" fill="rgba(240,184,75,0.12)"/>' +
+    '<path d="M32 6 L36 14 L28 14 Z M32 58 L36 50 L28 50 Z M6 32 L14 28 L14 36 Z M58 32 L50 28 L50 36 Z" fill="currentColor"/>' +
+    '<path d="M32 18 C40 18 45 24 45 32 C45 39 39 44 32 44 C26 44 22 40 22 34 C22 29 26 26 31 26 C35 26 37 29 37 32 C37 35 35 37 32 37" stroke="#2ee6a6" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<circle cx="32" cy="32" r="3" fill="#e85d3f"/>' +
     '</svg>'
   );
 }
@@ -69,8 +68,9 @@ function fallbackCrestSvg() {
 function fallbackFeatherSvg() {
   return (
     '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-    '<path d="M19 4 C13 4 8 8.5 6.5 15 L4 20 L6.5 18.5 C12.5 18 18.5 13 19 4 Z" stroke="currentColor" stroke-width="1.8" fill="rgba(230,184,92,0.28)"/>' +
-    '<path d="M5 19 L16 8" stroke="currentColor" stroke-width="1.4"/>' +
+    '<circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.8" fill="rgba(240,184,75,0.22)"/>' +
+    '<circle cx="12" cy="12" r="3.2" fill="#2ee6a6" stroke="currentColor" stroke-width="1.2"/>' +
+    '<path d="M12 2 V4.5 M12 19.5 V22 M2 12 H4.5 M19.5 12 H22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
     '</svg>'
   );
 }
@@ -78,7 +78,8 @@ function fallbackFeatherSvg() {
 function fallbackEagleSvg() {
   return (
     '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-    '<path d="M2 10 L9 12 L12 6 L15 12 L22 10 L16 15 L12 19 L8 15 Z" stroke="currentColor" stroke-width="1.7" fill="rgba(75,227,255,0.18)"/>' +
+    '<path d="M2.5 12 C5.5 6.8 18.5 6.8 21.5 12 C18.5 17.2 5.5 17.2 2.5 12 Z" stroke="currentColor" stroke-width="1.7" fill="rgba(46,230,166,0.16)"/>' +
+    '<circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.5" fill="#f0b84b"/>' +
     '</svg>'
   );
 }
@@ -86,15 +87,34 @@ function fallbackEagleSvg() {
 function fallbackMoveSvg() {
   return (
     '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-    '<polygon points="16,4 28,16 16,28 4,16" stroke="currentColor" stroke-width="1.8" fill="rgba(244,239,230,0.1)"/>' +
+    '<polygon points="16,4 28,16 16,28 4,16" stroke="currentColor" stroke-width="1.8" fill="rgba(247,241,227,0.1)"/>' +
     '<circle cx="16" cy="16" r="3" fill="currentColor"/>' +
+    '</svg>'
+  );
+}
+
+function lockDiamondSvg() {
+  return (
+    '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+    '<polygon points="10,1.5 18.5,10 10,18.5 1.5,10" stroke="currentColor" stroke-width="1.3" fill="rgba(10,18,16,0.88)"/>' +
+    '<path d="M7.5 9.2 V7.6 C7.5 6.2 8.6 5.2 10 5.2 C11.4 5.2 12.5 6.2 12.5 7.6 V9.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<rect x="6.5" y="9.2" width="7" height="5.2" rx="1" stroke="currentColor" stroke-width="1.3" fill="rgba(46,230,166,0.18)"/>' +
+    '</svg>'
+  );
+}
+
+function codexTileSvg() {
+  return (
+    '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+    '<circle cx="16" cy="16" r="10.5" stroke="currentColor" stroke-width="1.6" fill="rgba(240,184,75,0.12)"/>' +
+    '<path d="M16 9.5 C20 9.5 22.5 12.2 22.5 16 C22.5 19.4 19.6 22 16 22 C13 22 11 19.8 11 17 C11 14.5 13 13 15.4 13 C17.4 13 18.5 14.4 18.5 16" stroke="#2ee6a6" stroke-width="1.9" stroke-linecap="round"/>' +
+    '<circle cx="16" cy="16" r="1.8" fill="#e85d3f"/>' +
     '</svg>'
   );
 }
 
 function fallbackCameraSvg(mode) {
   if (mode === 'side') {
-    // Crisp side-profile diorama camera frame + horizontal track rail
     return (
       '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
       '<rect x="3" y="6" width="12.5" height="9.5" rx="1.5" stroke="currentColor" stroke-width="1.7" fill="currentColor" fill-opacity="0.16"/>' +
@@ -103,7 +123,6 @@ function fallbackCameraSvg(mode) {
       '</svg>'
     );
   }
-  // Crisp 3D third-person chase camera perspective frustum
   return (
     '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
     '<path d="M5 7.5 L12 4 L19 7.5 L12 11 Z" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.14"/>' +
@@ -145,12 +164,9 @@ function pauseCodexSvg() {
 function rotateLandscapeSvg() {
   return (
     '<svg viewBox="0 0 88 64" fill="none" aria-hidden="true">' +
-    // Portrait ghost outline
     '<rect x="10" y="10" width="22" height="40" rx="3.5" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.6" stroke-dasharray="3 2.5"/>' +
-    // Curved clockwise rotation arrow
     '<path d="M36 14 C48 11 58 17 61 27" stroke="#4be3ff" stroke-width="2" stroke-linecap="round"/>' +
     '<path d="M55.5 24.5 L61.5 28.5 L64.5 22" stroke="#4be3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-    // Target landscape handheld frame
     '<rect x="34" y="29" width="44" height="25" rx="3.5" stroke="currentColor" stroke-width="2" fill="rgba(230,184,92,0.14)"/>' +
     '<circle cx="42" cy="43.5" r="4.2" stroke="#4be3ff" stroke-width="1.4" fill="rgba(75,227,255,0.2)"/>' +
     '<circle cx="69" cy="40.5" r="2" fill="currentColor"/>' +
@@ -251,6 +267,16 @@ function hasMastered(masteredSource, moveId) {
   return !!masteredSource[moveId];
 }
 
+function isMoveUnlocked(unlockedSource, moveId) {
+  if (!unlockedSource) return true;
+  if (typeof unlockedSource.has === 'function') return unlockedSource.has(moveId);
+  if (Array.isArray(unlockedSource)) return unlockedSource.indexOf(moveId) !== -1;
+  if (Object.prototype.hasOwnProperty.call(unlockedSource, moveId)) {
+    return !!unlockedSource[moveId];
+  }
+  return true;
+}
+
 function countMastered(masteredSource, order) {
   let count = 0;
   for (let i = 0; i < order.length; i++) {
@@ -266,7 +292,7 @@ function computeGrade(stats, masteredCount) {
   const ratio = relicsTotal > 0 ? relicsCollected / relicsTotal : 1;
   const score = (stats && stats.score) || 0;
   const maxCombo = (stats && stats.maxCombo) || 0;
-  const pts = masteredCount * 12 + ratio * 24 + Math.min(25, score / 250) + Math.min(15, maxCombo * 2);
+  const pts = masteredCount * 14 + ratio * 24 + Math.min(25, score / 250) + Math.min(15, maxCombo * 2);
   if (masteredCount >= 6 || pts >= 92) return 'S';
   if (masteredCount >= 4 || pts >= 62) return 'A';
   return 'B';
@@ -299,6 +325,14 @@ export class HUD {
     this._selectedLevel = 0;
     this._calloutHideTimer = null;
     this._calloutFadeTimer = null;
+    this._tutorialFadeTimer = null;
+    this._tutorialHideTimer = null;
+    this._loreFadeTimer = null;
+    this._loreHideTimer = null;
+    this._unlockPulseTimers = Object.create(null);
+    this._activeTutorialMoveId = null;
+    this._activeLoreInfo = null;
+    this._cinemaLevelIdx = -1;
     this._lastState = null;
 
     // Independent multi-touch 360° virtual joystick state
@@ -327,7 +361,10 @@ export class HUD {
       nearVault: false,
       nearViewpoint: false,
       promptKey: '',
-      masteredMask: -1
+      masteredMask: -1,
+      unlockedMask: -1,
+      unlockAll: null,
+      isSalute: false
     };
 
     this._el = {};
@@ -344,13 +381,15 @@ export class HUD {
     const order = getMoveOrder();
     const levels = getLevels();
     const titleCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
+    const briefCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const pauseCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const completeCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const featherSvg = spriteSvg('getFeatherSvg', undefined, fallbackFeatherSvg);
     const eagleSvg = spriteSvg('getEagleSvg', undefined, fallbackEagleSvg);
     const camChaseSvg = cameraSvg('chase');
+    const lockSvg = lockDiamondSvg();
 
-    // Build 8-move ribbon medallions, showcase strip, codex, and victory mastery grid
+    // Build 7-move ribbon medallions, showcase strip, codex, and victory mastery grid
     let ribbonHtml = '';
     let showcaseHtml = '';
     let codexHtml = '';
@@ -374,6 +413,7 @@ export class HUD {
             '<span class="ac-medallion-pip" aria-hidden="true"></span>' +
             '<span class="ac-medallion-icon">' + moveIcon + '</span>' +
             '<span class="ac-medallion-name">' + escapeHtml(shortName) + '</span>' +
+            '<span class="ac-medallion-lock" aria-hidden="true">' + lockSvg + '</span>' +
           '</span>' +
         '</button>';
 
@@ -390,7 +430,10 @@ export class HUD {
           '<div class="ac-codex-info">' +
             '<div class="ac-codex-row">' +
               '<span class="ac-codex-name">' + escapeHtml(shortName) + '</span>' +
-              '<span class="ac-codex-keys">[' + keyText + altText + ']</span>' +
+              '<span class="ac-codex-right">' +
+                '<span class="ac-codex-lock-tag" data-i18n="pause.codexLocked">' + escapeHtml(t('pause.codexLocked')) + '</span>' +
+                '<span class="ac-codex-keys">[' + keyText + altText + ']</span>' +
+              '</span>' +
             '</div>' +
             '<div class="ac-codex-desc">' + escapeHtml(moveDesc) + '</div>' +
           '</div>' +
@@ -405,6 +448,16 @@ export class HUD {
           '</div>' +
         '</div>';
     }
+
+    // 8th balanced tile for 4x2 mobile grid (hidden on desktop so desktop stays pure 7-move centered ribbon)
+    ribbonHtml +=
+      '<button type="button" class="ac-medallion ac-medallion-codex" data-action="pause" data-i18n-aria="hud.codexTileAria" aria-label="' + escapeHtml(t('hud.codexTileAria')) + '">' +
+        '<span class="ac-medallion-inner">' +
+          '<span class="ac-medallion-key">P</span>' +
+          '<span class="ac-medallion-icon">' + codexTileSvg() + '</span>' +
+          '<span class="ac-medallion-name" data-i18n="hud.codexTile">' + escapeHtml(t('hud.codexTile')) + '</span>' +
+        '</span>' +
+      '</button>';
 
     // Build 3 sequence selector cards + pause mini-switcher
     let seqCardsHtml = '';
@@ -448,7 +501,7 @@ export class HUD {
       // ==================== IN-GAME HUD LAYER ====================
       '<div class="ac-hud-layer is-dimmed" data-layer="hud">' +
         '<header class="ac-hud-top">' +
-          // Top-Left: Sync Diamonds + Sequence + Feathers + 8/8 Mastery
+          // Top-Left: Sync Diamonds + Sequence + Feathers + 7/7 Mastery
           '<div class="ac-bevel ac-status-panel">' +
             '<div class="ac-bevel-body ac-status-inner">' +
               '<div class="ac-status-top-row">' +
@@ -483,7 +536,7 @@ export class HUD {
                 '</div>' +
                 '<div class="ac-combo-badge" data-ref="comboBadge">' +
                   '<span class="ac-combo-mult" data-ref="comboMult">×1.0</span>' +
-                  '<span class="ac-combo-sub" data-i18n="hud.sync">' + escapeHtml(t('hud.sync')) + '</span>' +
+                  '<span class="ac-combo-sub" data-i18n="hud.flow">' + escapeHtml(t('hud.flow')) + '</span>' +
                 '</div>' +
                 '<div class="ac-combo-bar" aria-hidden="true"><div class="ac-combo-bar-fill" data-ref="comboBar"></div></div>' +
               '</div>' +
@@ -515,6 +568,34 @@ export class HUD {
           '<div class="ac-callout" data-ref="callout" data-accent="gold">' +
             '<span class="ac-callout-title" data-ref="calloutTitle"></span>' +
             '<span class="ac-callout-sub" data-ref="calloutSub"></span>' +
+          '</div>' +
+        '</div>' +
+
+        // Non-Blocking Animus Tutorial Banner (fires on Mastery Shrine move unlock)
+        '<div class="ac-tutorial-slot" role="region" aria-live="polite" aria-atomic="true" data-i18n-aria="tutorial.aria" aria-label="' + escapeHtml(t('tutorial.aria')) + '">' +
+          '<div class="ac-bevel ac-tutorial-banner" data-ref="tutorialBanner">' +
+            '<div class="ac-bevel-body ac-tutorial-inner">' +
+              '<div class="ac-tutorial-icon" data-ref="tutorialIcon"></div>' +
+              '<div class="ac-tutorial-copy">' +
+                '<div class="ac-tutorial-top">' +
+                  '<span class="ac-tutorial-kicker" data-i18n="tutorial.kicker">' + escapeHtml(t('tutorial.kicker')) + '</span>' +
+                  '<span class="ac-tutorial-key" data-ref="tutorialKey"></span>' +
+                '</div>' +
+                '<div class="ac-tutorial-heading">' +
+                  '<span class="ac-tutorial-name" data-ref="tutorialName"></span>' +
+                  '<span class="ac-tutorial-creed" data-ref="tutorialCreed"></span>' +
+                '</div>' +
+                '<div class="ac-tutorial-tip" data-ref="tutorialTip"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        // Atmospheric 1-Line In-Run Lore Whisper Toast (Relics / Checkpoints / Shrines)
+        '<div class="ac-lore-slot" aria-live="polite" aria-atomic="true">' +
+          '<div class="ac-lore-toast" data-ref="loreToast">' +
+            '<span class="ac-lore-kicker" data-i18n="lore.kicker">' + escapeHtml(t('lore.kicker')) + '</span>' +
+            '<span class="ac-lore-text" data-ref="loreText"></span>' +
           '</div>' +
         '</div>' +
 
@@ -552,12 +633,21 @@ export class HUD {
           '</div>' +
         '</div>' +
 
-        // Bottom 8-Move Parkour Ribbon (Single row centered on desktop, compact 4x2 bottom-right pad on mobile landscape)
+        // Bottom 7-Move Parkour Ribbon (Single centered 7-slot row on desktop, balanced 4x2 grid with Codex tile on mobile)
         '<nav class="ac-dock-container" data-i18n-aria="hud.parkourMovesAria" aria-label="' + escapeHtml(t('hud.parkourMovesAria')) + '">' +
           '<div class="ac-move-ribbon" data-ref="moveRibbon">' +
             ribbonHtml +
           '</div>' +
         '</nav>' +
+
+        // Cinematic Post-Hay-Landing Letterbox & Epilogue Quote (2.2s victory_salute hero-orbit beat)
+        '<div class="ac-cinema-overlay" data-ref="cinemaOverlay" aria-live="polite">' +
+          '<div class="ac-cinema-bar is-top" aria-hidden="true"></div>' +
+          '<div class="ac-cinema-bar is-bottom">' +
+            '<div class="ac-cinema-act" data-ref="cinemaAct"></div>' +
+            '<p class="ac-cinema-quote" data-ref="cinemaQuote"></p>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
 
       // ==================== TITLE SCREEN OVERLAY ====================
@@ -604,12 +694,42 @@ export class HUD {
             '<div class="ac-controls-hint">' +
               '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
               '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">1–8</kbd><span data-i18n="controls.eightMoves">' + escapeHtml(t('controls.eightMoves')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">SHIFT</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">1–7</kbd><span data-i18n="controls.sevenMoves">' + escapeHtml(t('controls.sevenMoves')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SHIFT / Q</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
               '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
               '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
               '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
             '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+
+      // ==================== ANIMUS MEMORY BRIEFING OVERLAY ====================
+      '<section class="ac-overlay ac-brief-overlay ac-hidden" data-screen="briefing" role="dialog" aria-modal="true" data-i18n-aria="brief.screenAria" aria-label="' + escapeHtml(t('brief.screenAria')) + '">' +
+        '<div class="ac-bevel ac-brief-card">' +
+          '<div class="ac-bevel-body ac-brief-body">' +
+            '<div class="ac-brief-head">' +
+              '<span class="ac-brief-crest">' + briefCrestSvg + '</span>' +
+              '<div class="ac-brief-meta">' +
+                '<div class="ac-brief-kicker" data-i18n="brief.kicker">' + escapeHtml(t('brief.kicker')) + '</div>' +
+                '<div class="ac-brief-act" data-ref="briefAct">' + escapeHtml(initLevelText.actBadge) + '</div>' +
+                '<h2 class="ac-brief-title" data-ref="briefTitle">' + escapeHtml(initLevelText.name) + '</h2>' +
+                '<div class="ac-brief-era" data-ref="briefEra">' + escapeHtml(initLevelText.eraLocation) + '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="ac-brief-lines" data-ref="briefLines"></div>' +
+
+            '<div class="ac-cta-row">' +
+              '<button type="button" class="ac-btn-primary" data-action="begin-memory">' +
+                '<span class="ac-btn-primary-inner" data-i18n="brief.beginMemory">' + escapeHtml(t('brief.beginMemory')) + '</span>' +
+              '</button>' +
+              '<button type="button" class="ac-btn-secondary" data-action="title">' +
+                '<span class="ac-btn-secondary-inner" data-i18n="brief.backTitle">' + escapeHtml(t('brief.backTitle')) + '</span>' +
+              '</button>' +
+            '</div>' +
+
+            '<div class="ac-brief-skip-hint" data-i18n="brief.skipHint">' + escapeHtml(t('brief.skipHint')) + '</div>' +
           '</div>' +
         '</div>' +
       '</section>' +
@@ -629,6 +749,17 @@ export class HUD {
               renderLangSwitcherHtml('modal') +
             '</div>' +
 
+            '<div class="ac-freerun-bar">' +
+              '<div class="ac-freerun-copy">' +
+                '<span class="ac-freerun-label" data-i18n="pause.unlockAll">' + escapeHtml(t('pause.unlockAll')) + '</span>' +
+                '<span class="ac-freerun-hint" data-i18n="pause.unlockAllHint">' + escapeHtml(t('pause.unlockAllHint')) + '</span>' +
+              '</div>' +
+              '<button type="button" class="ac-toggle-btn" role="switch" aria-checked="false" data-action="toggle-unlock-all" data-ref="unlockAllBtn">' +
+                '<span class="ac-toggle-track" aria-hidden="true"><span class="ac-toggle-knob"></span></span>' +
+                '<span class="ac-toggle-state" data-ref="unlockAllLabel">' + escapeHtml(t('pause.unlockAllOff')) + '</span>' +
+              '</button>' +
+            '</div>' +
+
             '<div class="ac-codex-grid" data-ref="codexGrid">' +
               codexHtml +
             '</div>' +
@@ -636,7 +767,8 @@ export class HUD {
             '<div class="ac-controls-hint">' +
               '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
               '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">SHIFT / V</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">1–7</kbd><span data-i18n="controls.sevenMoves">' + escapeHtml(t('controls.sevenMoves')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SHIFT / Q / V</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
               '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
               '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
               '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
@@ -664,15 +796,15 @@ export class HUD {
         '</div>' +
       '</div>' +
 
-      // ==================== SEQUENCE SYNCHRONIZED (VICTORY) ====================
+      // ==================== SEQUENCE SYNCHRONIZED / EPILOGUE ====================
       '<div class="ac-overlay ac-modal-overlay ac-hidden" data-screen="complete" role="dialog" aria-modal="true" aria-labelledby="ac-complete-heading">' +
-        '<div class="ac-bevel ac-modal-card">' +
+        '<div class="ac-bevel ac-modal-card ac-complete-card" data-ref="completeCard">' +
           '<div class="ac-bevel-body ac-modal-body">' +
             '<div class="ac-victory-top">' +
               '<div class="ac-modal-title-group">' +
                 '<span class="ac-modal-crest">' + completeCrestSvg + '</span>' +
                 '<div>' +
-                  '<h2 class="ac-modal-title" id="ac-complete-heading" data-i18n="complete.heading">' + escapeHtml(t('complete.heading')) + '</h2>' +
+                  '<h2 class="ac-modal-title" id="ac-complete-heading" data-ref="completeHeading">' + escapeHtml(t('complete.heading')) + '</h2>' +
                   '<div class="ac-modal-sub" data-ref="completeSeqName">' + escapeHtml(initLevelText.name.toUpperCase()) + '</div>' +
                 '</div>' +
               '</div>' +
@@ -684,6 +816,15 @@ export class HUD {
                   '<span class="ac-grade-letter" data-ref="completeGrade">S</span>' +
                 '</div>' +
               '</div>' +
+            '</div>' +
+
+            '<div class="ac-epilogue-box">' +
+              '<div class="ac-epilogue-meta">' +
+                '<span class="ac-epilogue-kicker" data-i18n="complete.epilogueKicker">' + escapeHtml(t('complete.epilogueKicker')) + '</span>' +
+                '<span class="ac-epilogue-act" data-ref="completeEpilogueAct">' + escapeHtml(initLevelText.actBadge) + '</span>' +
+              '</div>' +
+              '<div class="ac-epilogue-title" data-ref="completeEpilogueTitle">' + escapeHtml(initLevelText.epilogueTitle) + '</div>' +
+              '<p class="ac-epilogue-body" data-ref="completeEpilogueBody">' + escapeHtml(initLevelText.epilogueBody) + '</p>' +
             '</div>' +
 
             '<div class="ac-victory-stats">' +
@@ -745,6 +886,7 @@ export class HUD {
     const q = (sel) => this._root.querySelector(sel);
     this._el.hudLayer = q('[data-layer="hud"]');
     this._el.titleScreen = q('[data-screen="title"]');
+    this._el.briefScreen = q('[data-screen="briefing"]');
     this._el.pauseScreen = q('[data-screen="pause"]');
     this._el.completeScreen = q('[data-screen="complete"]');
     this._el.rotateOverlay = q('[data-ref="rotateOverlay"]');
@@ -774,6 +916,20 @@ export class HUD {
     this._el.calloutTitle = q('[data-ref="calloutTitle"]');
     this._el.calloutSub = q('[data-ref="calloutSub"]');
 
+    this._el.tutorialBanner = q('[data-ref="tutorialBanner"]');
+    this._el.tutorialIcon = q('[data-ref="tutorialIcon"]');
+    this._el.tutorialKey = q('[data-ref="tutorialKey"]');
+    this._el.tutorialName = q('[data-ref="tutorialName"]');
+    this._el.tutorialCreed = q('[data-ref="tutorialCreed"]');
+    this._el.tutorialTip = q('[data-ref="tutorialTip"]');
+
+    this._el.loreToast = q('[data-ref="loreToast"]');
+    this._el.loreText = q('[data-ref="loreText"]');
+
+    this._el.cinemaOverlay = q('[data-ref="cinemaOverlay"]');
+    this._el.cinemaAct = q('[data-ref="cinemaAct"]');
+    this._el.cinemaQuote = q('[data-ref="cinemaQuote"]');
+
     this._el.promptWrap = q('[data-ref="promptWrap"]');
     this._el.promptText = q('[data-ref="promptText"]');
 
@@ -784,8 +940,21 @@ export class HUD {
     this._el.touchVaultBtn = q('[data-ref="touchVaultBtn"]');
     this._el.touchJumpBtn = q('[data-ref="touchJumpBtn"]');
 
+    this._el.briefAct = q('[data-ref="briefAct"]');
+    this._el.briefTitle = q('[data-ref="briefTitle"]');
+    this._el.briefEra = q('[data-ref="briefEra"]');
+    this._el.briefLines = q('[data-ref="briefLines"]');
+
     this._el.pauseSeqSub = q('[data-ref="pauseSeqSub"]');
+    this._el.unlockAllBtn = q('[data-ref="unlockAllBtn"]');
+    this._el.unlockAllLabel = q('[data-ref="unlockAllLabel"]');
+
+    this._el.completeCard = q('[data-ref="completeCard"]');
+    this._el.completeHeading = q('[data-ref="completeHeading"]');
     this._el.completeSeqName = q('[data-ref="completeSeqName"]');
+    this._el.completeEpilogueAct = q('[data-ref="completeEpilogueAct"]');
+    this._el.completeEpilogueTitle = q('[data-ref="completeEpilogueTitle"]');
+    this._el.completeEpilogueBody = q('[data-ref="completeEpilogueBody"]');
     this._el.completeGrade = q('[data-ref="completeGrade"]');
     this._el.completeScore = q('[data-ref="completeScore"]');
     this._el.completeMaxCombo = q('[data-ref="completeMaxCombo"]');
@@ -817,7 +986,24 @@ export class HUD {
       this._el.victoryTiles[vicNodes[v].getAttribute('data-victory-move')] = vicNodes[v];
     }
 
+    this._syncBriefing(0);
     this._bindEvents();
+  }
+
+  _syncBriefing(levelIndex) {
+    const idx = Math.max(0, Number(levelIndex) | 0);
+    const lvText = getLevelText(idx);
+    if (this._el.briefAct) this._el.briefAct.textContent = lvText.actBadge || lvText.seqBadge;
+    if (this._el.briefTitle) this._el.briefTitle.textContent = lvText.name;
+    if (this._el.briefEra) this._el.briefEra.textContent = lvText.eraLocation || lvText.subtitle;
+    if (this._el.briefLines) {
+      const lines = Array.isArray(lvText.briefLines) ? lvText.briefLines : [];
+      let html = '';
+      for (let i = 0; i < lines.length; i++) {
+        html += '<p class="ac-brief-line">' + escapeHtml(lines[i]) + '</p>';
+      }
+      this._el.briefLines.innerHTML = html;
+    }
   }
 
   _applyTranslations() {
@@ -853,7 +1039,7 @@ export class HUD {
       if (key) titleNodes[i].setAttribute('title', t(key));
     }
 
-    // 3. Refresh all 8 move ribbons, showcase, codex descriptions & victory tiles
+    // 3. Refresh all 7 move ribbons, showcase, codex descriptions & victory tiles
     const order = getMoveOrder();
     for (let i = 0; i < order.length; i++) {
       const id = order[i];
@@ -865,7 +1051,18 @@ export class HUD {
 
       const med = this._medallions[id];
       if (med) {
-        med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: keyRaw }));
+        const isLocked = med.classList.contains('is-locked');
+        med.setAttribute(
+          'aria-label',
+          isLocked
+            ? t('hud.moveLockedAria', { name: shortName })
+            : t('hud.moveAria', { name: shortName, key: keyRaw })
+        );
+        if (isLocked) {
+          med.setAttribute('title', t('hud.moveLockedTitle'));
+        } else {
+          med.removeAttribute('title');
+        }
         const nameEl = med.querySelector('.ac-medallion-name');
         if (nameEl) nameEl.textContent = shortName;
       }
@@ -912,7 +1109,25 @@ export class HUD {
       }
     }
 
-    // 5. Reset diff-cache so dynamic HUD labels & prompts immediately refresh
+    // 5. Refresh Briefing, Tutorial Banner, Lore Whisper, Cinema Quote & Unlock-All state
+    this._syncBriefing(this._selectedLevel);
+
+    if (this._activeTutorialMoveId && this._el.tutorialBanner && this._el.tutorialBanner.classList.contains('is-visible')) {
+      this._populateTutorialBanner(this._activeTutorialMoveId);
+    }
+
+    if (this._activeLoreInfo && this._el.loreToast && this._el.loreToast.classList.contains('is-visible')) {
+      const whisper = getLoreWhisper(this._activeLoreInfo.levelIndex, this._activeLoreInfo.indexOrKey);
+      if (whisper && this._el.loreText) this._el.loreText.textContent = whisper;
+    }
+
+    if (this._cinemaLevelIdx >= 0 && this._el.cinemaOverlay && this._el.cinemaOverlay.classList.contains('is-visible')) {
+      const lvText = getLevelText(this._cinemaLevelIdx);
+      if (this._el.cinemaAct) this._el.cinemaAct.textContent = lvText.actBadge || lvText.seqBadge;
+      if (this._el.cinemaQuote) this._el.cinemaQuote.textContent = lvText.epilogueQuote || '';
+    }
+
+    // 6. Reset diff-cache so dynamic HUD labels & prompts immediately refresh
     this._prev.health = -1;
     this._prev.maxHealth = -1;
     this._prev.seqTitle = '';
@@ -920,8 +1135,9 @@ export class HUD {
     this._prev.score = -1;
     this._prev.cameraMode = '';
     this._prev.promptKey = '';
+    this._prev.unlockAll = null;
 
-    // 6. Re-sync Codex/Victory and live HUD state without changing active screen or selection
+    // 7. Re-sync Codex/Victory and live HUD state without changing active screen or selection
     this._syncCodexAndVictory(this._lastState);
     if (this._lastState) {
       this.update(this._lastState);
@@ -1045,6 +1261,10 @@ export class HUD {
         if (btn._lastPtrDown && Date.now() - btn._lastPtrDown < 450) {
           return;
         }
+        if (btn.classList.contains('is-locked')) {
+          this.showCallout(t('callout.moveLockedTitle'), t('callout.moveLockedSub'), 'cyan');
+          return;
+        }
         if (typeof this._cb.onMove === 'function') this._cb.onMove(moveId);
         return;
       }
@@ -1076,10 +1296,25 @@ export class HUD {
           break;
         case 'start':
           this._tryLockLandscape();
-          if (typeof this._cb.onStart === 'function') this._cb.onStart(this._selectedLevel);
+          if (typeof this._cb.onOpenBriefing === 'function') {
+            this._cb.onOpenBriefing(this._selectedLevel);
+          } else if (typeof this._cb.onStart === 'function') {
+            this._cb.onStart(this._selectedLevel);
+          }
+          break;
+        case 'begin-memory':
+          this._tryLockLandscape();
+          if (typeof this._cb.onBeginMemory === 'function') {
+            this._cb.onBeginMemory(this._selectedLevel);
+          } else if (typeof this._cb.onStart === 'function') {
+            this._cb.onStart(this._selectedLevel);
+          }
           break;
         case 'install':
           if (typeof this._cb.onInstallApp === 'function') this._cb.onInstallApp();
+          break;
+        case 'toggle-unlock-all':
+          if (typeof this._cb.onToggleUnlockAll === 'function') this._cb.onToggleUnlockAll();
           break;
         case 'resume':
           if (typeof this._cb.onResume === 'function') this._cb.onResume();
@@ -1091,7 +1326,9 @@ export class HUD {
           const levels = getLevels();
           const nextIdx = (this._selectedLevel + 1) % levels.length;
           this._setSelectedLevel(nextIdx);
-          if (typeof this._cb.onStart === 'function') {
+          if (typeof this._cb.onOpenBriefing === 'function') {
+            this._cb.onOpenBriefing(nextIdx);
+          } else if (typeof this._cb.onStart === 'function') {
             this._cb.onStart(nextIdx);
           } else if (typeof this._cb.onSelectLevel === 'function') {
             this._cb.onSelectLevel(nextIdx);
@@ -1130,6 +1367,11 @@ export class HUD {
         case 'prompt':
           if (this._el.promptWrap && this._el.promptWrap.getAttribute('data-mode') === 'viewpoint') {
             if (typeof this._cb.onSynchronize === 'function') this._cb.onSynchronize();
+          } else if (typeof this._cb.onTouchInput === 'function') {
+            this._cb.onTouchInput('vault', true);
+            setTimeout(() => {
+              if (typeof this._cb.onTouchInput === 'function') this._cb.onTouchInput('vault', false);
+            }, 90);
           } else if (typeof this._cb.onMove === 'function') {
             this._cb.onMove('kong');
           }
@@ -1139,8 +1381,7 @@ export class HUD {
       }
     });
 
-    // Immediate zero-latency multi-touch pointerdown for all 8 Parkour Move Medallions
-    // (holding the left 360° joystick never blocks or delays right-thumb parkour moves!)
+    // Immediate zero-latency multi-touch pointerdown for all 7 Parkour Move Medallions
     const medNodes = this._root.querySelectorAll('[data-move-id]');
     for (let m = 0; m < medNodes.length; m++) {
       const med = medNodes[m];
@@ -1149,6 +1390,10 @@ export class HUD {
         if (ev.button && ev.button !== 0) return;
         ev.preventDefault();
         med._lastPtrDown = Date.now();
+        if (med.classList.contains('is-locked')) {
+          this.showCallout(t('callout.moveLockedTitle'), t('callout.moveLockedSub'), 'cyan');
+          return;
+        }
         med.classList.add('is-pressed');
         if (typeof this._cb.onMove === 'function') {
           this._cb.onMove(moveId);
@@ -1204,8 +1449,8 @@ export class HUD {
 
     // Independent Right-Thumb Action Buttons (JUMP, VAULT, SYNC) — per-button pointerId isolation
     const touchBtns = this._root.querySelectorAll('[data-touch]');
-    for (let t = 0; t < touchBtns.length; t++) {
-      const tb = touchBtns[t];
+    for (let i = 0; i < touchBtns.length; i++) {
+      const tb = touchBtns[i];
       const act = tb.getAttribute('data-touch');
       const activePointers = new Set();
 
@@ -1258,10 +1503,23 @@ export class HUD {
         this._el.switchSeqBtns[j].classList.toggle('is-current', j === idx);
       }
     }
+    this._syncBriefing(idx);
+  }
+
+  _syncUnlockAllToggle(isOn) {
+    const active = !!isOn;
+    if (this._el.unlockAllBtn) {
+      this._el.unlockAllBtn.classList.toggle('is-on', active);
+      this._el.unlockAllBtn.setAttribute('aria-checked', active ? 'true' : 'false');
+    }
+    if (this._el.unlockAllLabel) {
+      this._el.unlockAllLabel.textContent = active ? t('pause.unlockAllOn') : t('pause.unlockAllOff');
+    }
   }
 
   _syncCodexAndVictory(data) {
     const st = data || this._lastState || {};
+    const p = st.player || {};
     const stats = st.stats || {};
     const level = st.level || null;
     const levels = getLevels();
@@ -1278,18 +1536,26 @@ export class HUD {
       this._el.pauseSeqSub.textContent = t('pause.memoryPaused', { seq: seqName.toUpperCase() });
     }
 
+    const unlockAllOn = !!(st.unlockAll || st.unlockAllMoves || p.unlockAll);
+    this._syncUnlockAllToggle(unlockAllOn);
+
     const order = getMoveOrder();
     const masteredSrc = stats.movesMastered || stats.masteredMoves || null;
+    const unlockedSrc = p.unlockedMoves || st.unlockedMoves || null;
     const masteredCount = typeof stats.movesMasteredCount === 'number'
       ? stats.movesMasteredCount
       : countMastered(masteredSrc, order);
 
-    // Update Codex & Victory mastered markers
+    // Update Codex & Victory mastered + locked markers
     for (let i = 0; i < order.length; i++) {
       const id = order[i];
       const done = hasMastered(masteredSrc, id);
+      const unlocked = unlockAllOn || lvlIdx > 0 || isMoveUnlocked(unlockedSrc, id);
       const cNode = this._el.codexItems[id];
-      if (cNode) cNode.classList.toggle('is-mastered', done);
+      if (cNode) {
+        cNode.classList.toggle('is-mastered', done);
+        cNode.classList.toggle('is-locked', !unlocked);
+      }
       const vNode = this._el.victoryTiles[id];
       if (vNode) {
         vNode.classList.toggle('is-mastered', done);
@@ -1298,9 +1564,25 @@ export class HUD {
       }
     }
 
-    // Populate Victory screen stats
+    // Populate Victory / Grand Finale Epilogue Screen
+    const isFinale = lvlIdx >= levels.length - 1;
+    if (this._el.completeCard) {
+      this._el.completeCard.classList.toggle('is-finale', isFinale);
+    }
+    if (this._el.completeHeading) {
+      this._el.completeHeading.textContent = isFinale ? t('complete.finaleHeading') : t('complete.heading');
+    }
     if (this._el.completeSeqName) {
       this._el.completeSeqName.textContent = seqName.toUpperCase();
+    }
+    if (this._el.completeEpilogueAct) {
+      this._el.completeEpilogueAct.textContent = lvText.actBadge || lvText.seqBadge;
+    }
+    if (this._el.completeEpilogueTitle) {
+      this._el.completeEpilogueTitle.textContent = lvText.epilogueTitle || '';
+    }
+    if (this._el.completeEpilogueBody) {
+      this._el.completeEpilogueBody.textContent = lvText.epilogueBody || '';
     }
     if (this._el.completeGrade) {
       this._el.completeGrade.textContent = computeGrade(stats, masteredCount);
@@ -1339,6 +1621,7 @@ export class HUD {
     if (!this._root) return;
 
     const isTitle = this._screen === 'title';
+    const isBriefing = this._screen === 'briefing';
     const isPlaying = this._screen === 'playing';
     const isPause = this._screen === 'pause';
     const isComplete = this._screen === 'complete';
@@ -1349,6 +1632,10 @@ export class HUD {
       this._el.titleScreen.classList.toggle('ac-hidden', !isTitle);
       this._el.titleScreen.inert = !isTitle;
     }
+    if (this._el.briefScreen) {
+      this._el.briefScreen.classList.toggle('ac-hidden', !isBriefing);
+      this._el.briefScreen.inert = !isBriefing;
+    }
     if (this._el.pauseScreen) {
       this._el.pauseScreen.classList.toggle('ac-hidden', !isPause);
       this._el.pauseScreen.inert = !isPause;
@@ -1358,7 +1645,7 @@ export class HUD {
       this._el.completeScreen.inert = !isComplete;
     }
     if (this._el.hudLayer) {
-      this._el.hudLayer.classList.toggle('is-dimmed', isTitle);
+      this._el.hudLayer.classList.toggle('is-dimmed', isTitle || isBriefing);
       this._el.hudLayer.inert = !isPlaying;
     }
     if (this._el.rotateOverlay) {
@@ -1366,6 +1653,14 @@ export class HUD {
     }
     if (!isPlaying) {
       this._resetJoystick();
+      this.hideTutorialBanner();
+      this.hideLoreWhisper();
+      if (!isComplete) {
+        this.hideCinematicQuote();
+      }
+    }
+    if (isComplete) {
+      this.hideCinematicQuote();
     }
 
     if (data && typeof data.selectedLevel === 'number') {
@@ -1374,6 +1669,9 @@ export class HUD {
       this._setSelectedLevel(data.levelIndex);
     }
 
+    if (isBriefing) {
+      this._syncBriefing(this._selectedLevel);
+    }
     if (isPause || isComplete) {
       this._syncCodexAndVictory(data || this._lastState);
     }
@@ -1384,6 +1682,10 @@ export class HUD {
 
   showCallout(title, subtitle, accent) {
     if (!this._el.callout) return;
+    // Never overlap an active Tutorial Banner — let Tutorial Banner hold center-top priority
+    if (this._el.tutorialBanner && this._el.tutorialBanner.classList.contains('is-visible')) {
+      return;
+    }
     if (this._calloutFadeTimer) {
       clearTimeout(this._calloutFadeTimer);
       this._calloutFadeTimer = null;
@@ -1400,7 +1702,6 @@ export class HUD {
     this._el.calloutSub.classList.toggle('ac-hidden', !subtitle);
 
     box.classList.remove('is-visible', 'is-fading');
-    // Force lightweight animation restart on the isolated callout node only on discrete events
     void box.offsetWidth;
     box.classList.add('is-visible');
 
@@ -1415,6 +1716,194 @@ export class HUD {
         this._el.callout.classList.remove('is-visible', 'is-fading');
       }
     }, 2150);
+  }
+
+  _populateTutorialBanner(moveId) {
+    const def = getMoveDef(moveId);
+    const mvText = getMoveText(moveId);
+    const shortName = mvText.shortName || SHORT_NAMES[moveId] || def.name || moveId;
+    const creedTitle = mvText.creedTitle || def.creedTitle || '';
+    const tip = mvText.tutorialTip || mvText.description || def.description || '';
+    const keyLabel = '[' + (def.key || '') + (def.altKey ? ' / ' + def.altKey : '') + ']';
+
+    if (this._el.tutorialIcon) {
+      this._el.tutorialIcon.innerHTML = spriteSvg('getMoveIconSvg', moveId, fallbackMoveSvg);
+    }
+    if (this._el.tutorialKey) this._el.tutorialKey.textContent = keyLabel;
+    if (this._el.tutorialName) this._el.tutorialName.textContent = shortName.toUpperCase();
+    if (this._el.tutorialCreed) {
+      this._el.tutorialCreed.textContent = creedTitle ? '· ' + creedTitle : '';
+    }
+    if (this._el.tutorialTip) this._el.tutorialTip.textContent = tip;
+  }
+
+  showTutorialBanner(moveId) {
+    if (!this._el.tutorialBanner || !moveId) return;
+    // Clear any competing callout so center-top never overlaps
+    if (this._el.callout) {
+      this._el.callout.classList.remove('is-visible', 'is-fading');
+    }
+    if (this._tutorialFadeTimer) {
+      clearTimeout(this._tutorialFadeTimer);
+      this._tutorialFadeTimer = null;
+    }
+    if (this._tutorialHideTimer) {
+      clearTimeout(this._tutorialHideTimer);
+      this._tutorialHideTimer = null;
+    }
+
+    this._activeTutorialMoveId = moveId;
+    this._populateTutorialBanner(moveId);
+
+    const banner = this._el.tutorialBanner;
+    banner.classList.remove('is-visible', 'is-fading');
+    void banner.offsetWidth;
+    banner.classList.add('is-visible');
+
+    this._tutorialFadeTimer = setTimeout(() => {
+      if (this._el.tutorialBanner) this._el.tutorialBanner.classList.add('is-fading');
+    }, 5200);
+
+    this._tutorialHideTimer = setTimeout(() => {
+      if (this._el.tutorialBanner) {
+        this._el.tutorialBanner.classList.remove('is-visible', 'is-fading');
+      }
+      this._activeTutorialMoveId = null;
+    }, 5700);
+  }
+
+  hideTutorialBanner() {
+    if (this._tutorialFadeTimer) {
+      clearTimeout(this._tutorialFadeTimer);
+      this._tutorialFadeTimer = null;
+    }
+    if (this._tutorialHideTimer) {
+      clearTimeout(this._tutorialHideTimer);
+      this._tutorialHideTimer = null;
+    }
+    this._activeTutorialMoveId = null;
+    if (this._el.tutorialBanner) {
+      this._el.tutorialBanner.classList.remove('is-visible', 'is-fading');
+    }
+  }
+
+  pulseUnlockedMove(moveId) {
+    const med = this._medallions && this._medallions[moveId];
+    if (!med) return;
+    med.classList.remove('is-locked');
+    med.removeAttribute('aria-disabled');
+    med.classList.remove('is-just-unlocked');
+    void med.offsetWidth;
+    med.classList.add('is-just-unlocked');
+
+    if (this._unlockPulseTimers[moveId]) {
+      clearTimeout(this._unlockPulseTimers[moveId]);
+    }
+    this._unlockPulseTimers[moveId] = setTimeout(() => {
+      if (this._medallions[moveId]) {
+        this._medallions[moveId].classList.remove('is-just-unlocked');
+      }
+      delete this._unlockPulseTimers[moveId];
+    }, 2600);
+  }
+
+  showLoreWhisper(textOrKey, levelIndex) {
+    if (!this._el.loreToast || !this._el.loreText) return;
+    if (this._screen !== 'playing') return;
+
+    const lvlIdx = typeof levelIndex === 'number' ? levelIndex : this._selectedLevel;
+    let displayText = '';
+    if (typeof textOrKey === 'number') {
+      displayText = getLoreWhisper(lvlIdx, textOrKey);
+      this._activeLoreInfo = { levelIndex: lvlIdx, indexOrKey: textOrKey };
+    } else if (typeof textOrKey === 'string' && textOrKey.trim()) {
+      // If it looks like a key (e.g. "seq1_lore_2" or no spaces), resolve through i18n
+      if (!/\s/.test(textOrKey.trim())) {
+        displayText = getLoreWhisper(lvlIdx, textOrKey.trim());
+        this._activeLoreInfo = { levelIndex: lvlIdx, indexOrKey: textOrKey.trim() };
+      } else {
+        displayText = textOrKey.trim();
+        this._activeLoreInfo = null;
+      }
+    } else {
+      displayText = getLoreWhisper(lvlIdx, 0);
+      this._activeLoreInfo = { levelIndex: lvlIdx, indexOrKey: 0 };
+    }
+
+    if (!displayText) return;
+
+    if (this._loreFadeTimer) {
+      clearTimeout(this._loreFadeTimer);
+      this._loreFadeTimer = null;
+    }
+    if (this._loreHideTimer) {
+      clearTimeout(this._loreHideTimer);
+      this._loreHideTimer = null;
+    }
+
+    this._el.loreText.textContent = displayText;
+    const toast = this._el.loreToast;
+    toast.classList.remove('is-visible', 'is-fading');
+    void toast.offsetWidth;
+    toast.classList.add('is-visible');
+
+    this._loreFadeTimer = setTimeout(() => {
+      if (this._el.loreToast) this._el.loreToast.classList.add('is-fading');
+    }, 4300);
+
+    this._loreHideTimer = setTimeout(() => {
+      if (this._el.loreToast) {
+        this._el.loreToast.classList.remove('is-visible', 'is-fading');
+      }
+      this._activeLoreInfo = null;
+    }, 4800);
+  }
+
+  hideLoreWhisper() {
+    if (this._loreFadeTimer) {
+      clearTimeout(this._loreFadeTimer);
+      this._loreFadeTimer = null;
+    }
+    if (this._loreHideTimer) {
+      clearTimeout(this._loreHideTimer);
+      this._loreHideTimer = null;
+    }
+    this._activeLoreInfo = null;
+    if (this._el.loreToast) {
+      this._el.loreToast.classList.remove('is-visible', 'is-fading');
+    }
+  }
+
+  showCinematicQuote(levelIndex) {
+    if (!this._el.cinemaOverlay) return;
+    const idx = typeof levelIndex === 'number' ? levelIndex : this._selectedLevel;
+    this._cinemaLevelIdx = idx;
+    const lvText = getLevelText(idx);
+    if (this._el.cinemaAct) {
+      this._el.cinemaAct.textContent = lvText.actBadge || lvText.seqBadge;
+    }
+    if (this._el.cinemaQuote) {
+      this._el.cinemaQuote.textContent = lvText.epilogueQuote || '';
+    }
+    this.hideTutorialBanner();
+    this.hideLoreWhisper();
+    if (this._el.callout) {
+      this._el.callout.classList.remove('is-visible', 'is-fading');
+    }
+    this._el.cinemaOverlay.classList.add('is-visible');
+    if (this._el.hudLayer) {
+      this._el.hudLayer.classList.add('is-cinema');
+    }
+  }
+
+  hideCinematicQuote() {
+    this._cinemaLevelIdx = -1;
+    if (this._el.cinemaOverlay) {
+      this._el.cinemaOverlay.classList.remove('is-visible');
+    }
+    if (this._el.hudLayer) {
+      this._el.hudLayer.classList.remove('is-cinema');
+    }
   }
 
   update(state) {
@@ -1494,7 +1983,7 @@ export class HUD {
       this._el.comboBar.style.setProperty('--combo-pct', String(pctQuant));
     }
 
-    // 5. Camera Mode, Eagle Vision & Mute Icon Button States
+    // 5. Camera Mode, Eagle Vision, Mute & Free-Run Unlock-All States
     const camMode = state.cameraMode === 'side' ? 'side' : 'chase';
     if (camMode !== prev.cameraMode) {
       prev.cameraMode = camMode;
@@ -1532,15 +2021,27 @@ export class HUD {
       this._el.muteIcon.innerHTML = isMuted ? soundOffSvg() : soundOnSvg();
     }
 
-    // 6. 8-Move Mastery Bitmask & Active / Vault-Ready Medallion Highlights
+    const unlockAllOn = !!(state.unlockAll || state.unlockAllMoves || p.unlockAll);
+    if (unlockAllOn !== prev.unlockAll) {
+      prev.unlockAll = unlockAllOn;
+      this._syncUnlockAllToggle(unlockAllOn);
+    }
+
+    // 6. 7-Move Mastery & Progressive Unlock Bitmasks + Active / Vault-Ready Highlights
     const order = getMoveOrder();
     const masteredSrc = stats.movesMastered || stats.masteredMoves || null;
+    const unlockedSrc = p.unlockedMoves || state.unlockedMoves || null;
     let mask = 0;
+    let unlockedMask = 0;
     let masteredCount = 0;
     for (let k = 0; k < order.length; k++) {
-      if (hasMastered(masteredSrc, order[k])) {
+      const id = order[k];
+      if (hasMastered(masteredSrc, id)) {
         mask |= (1 << k);
         masteredCount++;
+      }
+      if (unlockAllOn || lvlIdx > 0 || isMoveUnlocked(unlockedSrc, id)) {
+        unlockedMask |= (1 << k);
       }
     }
 
@@ -1549,6 +2050,33 @@ export class HUD {
       for (let j = 0; j < order.length; j++) {
         const med = this._medallions[order[j]];
         if (med) med.classList.toggle('is-mastered', !!(mask & (1 << j)));
+      }
+    }
+
+    if (unlockedMask !== prev.unlockedMask) {
+      prev.unlockedMask = unlockedMask;
+      for (let j = 0; j < order.length; j++) {
+        const id = order[j];
+        const unlocked = !!(unlockedMask & (1 << j));
+        const med = this._medallions[id];
+        if (med) {
+          med.classList.toggle('is-locked', !unlocked);
+          const def = getMoveDef(id);
+          const mvText = getMoveText(id);
+          const shortName = mvText.shortName || SHORT_NAMES[id] || def.name || id;
+          if (!unlocked) {
+            med.setAttribute('aria-disabled', 'true');
+            med.setAttribute('aria-label', t('hud.moveLockedAria', { name: shortName }));
+            med.setAttribute('title', t('hud.moveLockedTitle'));
+            med.classList.remove('is-vault-ready');
+          } else {
+            med.removeAttribute('aria-disabled');
+            med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: def.key || String(j + 1) }));
+            med.removeAttribute('title');
+          }
+        }
+        const cNode = this._el.codexItems && this._el.codexItems[id];
+        if (cNode) cNode.classList.toggle('is-locked', !unlocked);
       }
     }
 
@@ -1577,7 +2105,8 @@ export class HUD {
       prev.nearVault = hasNearVault;
       for (const vid in VAULT_MOVE_IDS) {
         if (Object.prototype.hasOwnProperty.call(VAULT_MOVE_IDS, vid) && this._medallions[vid]) {
-          this._medallions[vid].classList.toggle('is-vault-ready', hasNearVault);
+          const isUnlocked = !this._medallions[vid].classList.contains('is-locked');
+          this._medallions[vid].classList.toggle('is-vault-ready', hasNearVault && isUnlocked);
         }
       }
       if (this._el.touchVaultBtn) {
@@ -1585,8 +2114,24 @@ export class HUD {
       }
     }
 
-    // 7. Contextual Diegetic Prompt Pill (Viewpoint Sync or Vault Ready; hidden during Leap/Hay/Sync)
-    const hidePrompt = p.state === 'leap_of_faith' || p.state === 'hay_land' || p.state === 'synchronize';
+    // 7. Cinematic Post-Hay-Landing Letterbox during 2.2s victory_salute hero-orbit
+    const isSalute = this._screen === 'playing' && p.state === 'victory_salute';
+    if (isSalute !== prev.isSalute) {
+      prev.isSalute = isSalute;
+      if (isSalute) {
+        this.showCinematicQuote(lvlIdx);
+      } else {
+        this.hideCinematicQuote();
+      }
+    }
+
+    // 8. Contextual Diegetic Prompt Pill (Viewpoint Sync or Vault Ready; hidden during Cinematics/Leap/Hay/Desync)
+    const hidePrompt =
+      p.state === 'leap_of_faith' ||
+      p.state === 'hay_land' ||
+      p.state === 'victory_salute' ||
+      p.state === 'desync' ||
+      p.state === 'synchronize';
     const rawNearViewpoint = state.nearViewpoint !== undefined ? state.nearViewpoint : p.nearViewpoint;
     const nearViewpoint = !hidePrompt && !!rawNearViewpoint;
     if (nearViewpoint !== prev.nearViewpoint) {
