@@ -171,23 +171,54 @@ function escapeHtmlBasic(str) {
 function renderWebGLFallback() {
   if (!hudRoot) return;
   syncDocumentTitle();
-  const fallback2dUrl = 'https://lemonzi.github.io/babuino-creed/';
+  const diagText = rendererInfo || 'WebGL2 & WebGL1 context creation returned null';
   hudRoot.innerHTML =
     '<section class="ac-overlay ac-title-overlay" style="display:flex;background:#0a1210;pointer-events:auto;">' +
-      '<div class="ac-bevel ac-title-card" style="max-width:460px;">' +
+      '<div class="ac-bevel ac-title-card" style="max-width:480px;">' +
         '<div class="ac-bevel-body ac-title-body" style="text-align:center;gap:14px;">' +
           '<h1 class="ac-main-title">' + escapeHtmlBasic(t('title.main')) + '</h1>' +
-          '<p style="color:#d6cfc2;font-size:13px;line-height:1.5;margin:0;">' +
+          '<p style="color:#e7dfd0;font-size:13.5px;line-height:1.5;margin:0;">' +
             escapeHtmlBasic(t('webgl.unavailable')) +
           '</p>' +
-          '<div class="ac-cta-row">' +
-            '<a class="ac-btn-primary" href="' + fallback2dUrl + '" style="text-decoration:none;display:inline-block;">' +
-              '<span class="ac-btn-primary-inner">' + escapeHtmlBasic(t('webgl.play2d')) + '</span>' +
-            '</a>' +
+          '<p style="color:#a7b8ae;font-size:12px;line-height:1.45;margin:0;">' +
+            'On Android Chrome, close all tabs of this site (or restart Chrome) to reset Chrome\u2019s WebGL GPU guard, then retry.' +
+          '</p>' +
+          '<div style="font-family:var(--ac-font-mono,monospace);font-size:11px;color:#f0b84b;background:rgba(0,0,0,0.45);border:1px solid rgba(240,184,75,0.28);padding:8px 10px;border-radius:4px;word-break:break-word;">' +
+            escapeHtmlBasic(diagText) +
+          '</div>' +
+          '<div class="ac-cta-row" style="gap:10px;flex-wrap:wrap;justify-content:center;">' +
+            '<button type="button" id="ac-retry-webgl-btn" class="ac-btn-primary">' +
+              '<span class="ac-btn-primary-inner">RETRY 3D / CLEAR CACHE</span>' +
+            '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
     '</section>';
+
+  const retryBtn = document.getElementById('ac-retry-webgl-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', async () => {
+      try {
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((reg) => reg.unregister().catch(() => {})));
+        }
+        if (typeof caches !== 'undefined' && caches.keys) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+        }
+      } catch (_e) {
+        // Proceed to reload
+      }
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('fresh', String(Date.now()));
+        window.location.replace(u.toString());
+      } catch (_e2) {
+        window.location.reload();
+      }
+    });
+  }
 }
 
 function registerServiceWorker() {
@@ -1597,99 +1628,133 @@ function replaceCanvasElement(oldCanvas) {
   return fresh;
 }
 
-function probeWebGLSupport() {
+function getForcedRendererFlag() {
   try {
-    const c2 = document.createElement('canvas');
-    const gl2 = c2 && typeof c2.getContext === 'function' ? c2.getContext('webgl2') : null;
-    const p2 = !!gl2;
-    if (gl2 && typeof gl2.getExtension === 'function') {
-      const ext2 = gl2.getExtension('WEBGL_lose_context');
-      if (ext2 && typeof ext2.loseContext === 'function') ext2.loseContext();
-    }
-    const c1 = document.createElement('canvas');
-    const gl1 =
-      c1 && typeof c1.getContext === 'function'
-        ? (c1.getContext('webgl') || c1.getContext('experimental-webgl'))
-        : null;
-    const p1 = !!gl1;
-    if (gl1 && typeof gl1.getExtension === 'function') {
-      const ext1 = gl1.getExtension('WEBGL_lose_context');
-      if (ext1 && typeof ext1.loseContext === 'function') ext1.loseContext();
-    }
-    return { webgl2: p2, webgl1: p1 };
+    if (typeof window === 'undefined' || !window.location) return '';
+    const params = new URLSearchParams(window.location.search || '');
+    return (params.get('renderer') || '').toLowerCase();
   } catch (_e) {
-    return { webgl2: false, webgl1: false };
+    return '';
   }
 }
 
 function isForcedCanvasMode() {
-  try {
-    if (typeof window === 'undefined' || !window.location) return false;
-    const params = new URLSearchParams(window.location.search || '');
-    const flag = (params.get('renderer') || '').toLowerCase();
-    return flag === 'canvas' || flag === 'canvas3d';
-  } catch (_e) {
-    return false;
-  }
+  const flag = getForcedRendererFlag();
+  return flag === 'canvas' || flag === 'canvas3d';
 }
 
 function createResilientRenderer() {
-  const probe = probeWebGLSupport();
-
-  if (isForcedCanvasMode()) {
-    rendererInfo = `webgl2=${!!probe.webgl2}, webgl1=${!!probe.webgl1}, err=forced-canvas`;
-    return null;
-  }
-
-  // If neither WebGL2 nor WebGL1 is exposed at all (e.g. GPU crash / disabled / blocklisted),
-  // skip doomed Three.js context creation so zero WebGL console errors are emitted and boot Canvas3D immediately!
-  if (!probe.webgl2 && !probe.webgl1) {
-    rendererInfo = 'webgl2=false, webgl1=false, err=webgl-unavailable';
+  const forced = getForcedRendererFlag();
+  if (forced === 'canvas' || forced === 'canvas3d') {
+    rendererInfo = 'mode=forced-canvas';
     return null;
   }
 
   let r = null;
   let shadowsEnabled = !isMobile;
   const errParts = [];
+  let creationStatusMsg = '';
 
-  // Attempt 1: Bare stock Three.js options on #game-canvas (avoiding risky stencil/mediump/alpha overrides
-  // that Android Chrome ANGLE/Vulkan drivers on Pixel devices can reject!)
-  try {
-    r = new THREE.WebGLRenderer({
-      canvas,
-      antialias: !isMobile,
-      failIfMajorPerformanceCaveat: false
-    });
-  } catch (err1) {
-    errParts.push(err1 && err1.message ? err1.message : String(err1));
-    r = null;
+  const attachCreationListener = (el) => {
+    if (!el || typeof el.addEventListener !== 'function') return;
+    el.addEventListener(
+      'webglcontextcreationerror',
+      (ev) => {
+        if (ev && ev.statusMessage) {
+          creationStatusMsg = String(ev.statusMessage);
+        }
+      },
+      { once: true }
+    );
+  };
+
+  // Attempt 1: Hardware WebGL2 (stock Three.js options — NO pre-probe loseContext!)
+  if (forced !== 'webgl1') {
+    attachCreationListener(canvas);
+    try {
+      r = new THREE.WebGLRenderer({
+        canvas,
+        antialias: !isMobile,
+        powerPreference: isMobile ? 'default' : 'high-performance'
+      });
+    } catch (err1) {
+      errParts.push('wgl2-a:' + (err1 && err1.message ? err1.message : String(err1)));
+      r = null;
+    }
+
+    // Attempt 2: Fresh <canvas> with bare zero-option Three.js WebGL2 defaults
+    if (!r) {
+      shadowsEnabled = false;
+      const fresh2 = replaceCanvasElement(canvas);
+      attachCreationListener(fresh2);
+      try {
+        r = new THREE.WebGLRenderer({ canvas: fresh2 });
+      } catch (err2) {
+        errParts.push('wgl2-b:' + (err2 && err2.message ? err2.message : String(err2)));
+        r = null;
+      }
+    }
   }
 
-  // Attempt 2: Swap in a brand-new fresh <canvas id="game-canvas"> in DOM and retry pure stock Three.js
-  // with ZERO custom flags (never reuse a <canvas> after a failed getContext attempt!)
-  if (!r) {
+  // Attempt 3: Real Hardware WebGL 1 via Three.js WebGL1Renderer on fresh <canvas>
+  if (!r && typeof THREE.WebGL1Renderer === 'function') {
     shadowsEnabled = false;
-    const freshCanvas = replaceCanvasElement(canvas);
+    const fresh3 = replaceCanvasElement(canvas);
+    attachCreationListener(fresh3);
     try {
-      r = new THREE.WebGLRenderer({ canvas: freshCanvas });
-    } catch (err2) {
-      errParts.push(err2 && err2.message ? err2.message : String(err2));
+      r = new THREE.WebGL1Renderer({
+        canvas: fresh3,
+        antialias: false
+      });
+    } catch (err3) {
+      errParts.push('wgl1-a:' + (err3 && err3.message ? err3.message : String(err3)));
+      r = null;
+    }
+  }
+
+  // Attempt 4: Bare zero-option Hardware WebGL 1 on fresh <canvas>
+  if (!r && typeof THREE.WebGL1Renderer === 'function') {
+    shadowsEnabled = false;
+    const fresh4 = replaceCanvasElement(canvas);
+    attachCreationListener(fresh4);
+    try {
+      r = new THREE.WebGL1Renderer({ canvas: fresh4 });
+    } catch (err4) {
+      errParts.push('wgl1-b:' + (err4 && err4.message ? err4.message : String(err4)));
       r = null;
     }
   }
 
   if (!r) {
-    const errMsg = errParts.length ? errParts.join(' | ').slice(0, 140) : 'context-null';
-    rendererInfo = `webgl2=${!!probe.webgl2}, webgl1=${!!probe.webgl1}, err=${errMsg}`;
+    const statusPart = creationStatusMsg ? `status=${creationStatusMsg}` : '';
+    const errMsg = [statusPart, errParts.join(' | ')].filter(Boolean).join(' · ').slice(0, 220);
+    rendererInfo = `webgl=failed · ${errMsg || 'context-null'}`;
     return null;
   }
 
   const isWgl2 = !!(r.capabilities && r.capabilities.isWebGL2);
-  const errMsg = errParts.length ? errParts.join(' | ').slice(0, 100) : 'none';
-  rendererInfo = `webgl2=${isWgl2}, webgl1=${!!probe.webgl1}, err=${errMsg}`;
+  let gpuVendor = '';
+  try {
+    const gl = r.getContext && r.getContext();
+    if (gl) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        gpuVendor = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').slice(0, 48);
+      }
+    }
+  } catch (_gpuErr) {
+    // Ignore restricted debug renderer info
+  }
+  rendererInfo = [
+    isWgl2 ? 'WebGL2' : 'WebGL1',
+    isMobile ? 'mobile-lambert' : 'desktop-pbr',
+    gpuVendor || null
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   r.setClearColor(isMobile ? 0x161210 : 0x0a1210, 1);
-  if (isMobile || !shadowsEnabled) {
+  if (isMobile || !shadowsEnabled || !isWgl2) {
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = false;
   } else {
@@ -1742,7 +1807,8 @@ function init() {
 
     renderer = createResilientRenderer();
     if (renderer) {
-      rendererMode = 'webgl2';
+      const isWgl2 = !!(renderer.capabilities && renderer.capabilities.isWebGL2);
+      rendererMode = isWgl2 ? 'webgl2' : 'webgl1';
       canvas3d = null;
 
       canvas.addEventListener('webglcontextlost', (e) => {
@@ -1776,15 +1842,14 @@ function init() {
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(60, viewW / viewH, 0.15, 420);
 
-      world = new World3D(scene, { isMobile });
-      baboon = new BaboonRig3D({ isMobile });
+      const useLightPath = isMobile || !isWgl2;
+      world = new World3D(scene, { isMobile: useLightPath });
+      baboon = new BaboonRig3D({ isMobile: useLightPath });
       if (baboon.group) scene.add(baboon.group);
       if (baboon.worldClothGroup) scene.add(baboon.worldClothGroup);
 
       vfx = new VFX3D(scene);
-    } else {
-      // Seamless Zero-WebGL True 3D Perspective Canvas-2D Fallback!
-      // Swap #game-canvas to a brand-new clean <canvas> so getContext('2d') never collides with prior WebGL attempts.
+    } else if (isForcedCanvasMode()) {
       rendererMode = 'canvas3d';
       replaceCanvasElement(canvas);
       canvas3d = new Canvas3DFallbackRenderer(canvas, { isMobile });
@@ -1798,6 +1863,11 @@ function init() {
       world = null;
       baboon = null;
       vfx = canvas3d;
+    } else {
+      // Hardware WebGL2 and WebGL1 both unavailable: show exact GPU diagnostic + Retry instead of flat Canvas fallback
+      renderWebGLFallback();
+      onLangChange(renderWebGLFallback);
+      return;
     }
 
     engine = new Engine3D({ onEvent: handleEvent });

@@ -883,26 +883,26 @@ await test('Canvas3DFallbackRenderer renders all 3 chapters, Canopy Sight & all 
   // Verify resilient WebGL + Canvas3D wiring in main.js & hud.js
   const mainSrc = fs.readFileSync(path.join(SRC_DIR, 'main.js'), 'utf8');
   const hudSrc = fs.readFileSync(path.join(SRC_DIR, 'hud.js'), 'utf8');
-  assert.ok(mainSrc.includes('Canvas3DFallbackRenderer'), 'main.js missing Canvas3DFallbackRenderer');
-  assert.ok(mainSrc.includes('replaceCanvasElement'), 'main.js missing fresh canvas swap on WebGL retry/fallback');
+  assert.ok(mainSrc.includes('WebGL1Renderer'), 'main.js missing Three.js WebGL1Renderer fallback');
+  assert.ok(mainSrc.includes('replaceCanvasElement'), 'main.js missing fresh canvas swap on WebGL retry');
   assert.ok(mainSrc.includes('rendererMode'), 'main.js missing BC3D.rendererMode');
   assert.ok(mainSrc.includes('rendererInfo'), 'main.js missing BC3D.rendererInfo');
   assert.ok(hudSrc.includes('setRendererInfo'), 'hud.js missing setRendererInfo footer helper');
 });
 
-// 22. Build outputs & Network-First SW v6 verification (if built)
+// 22. Build outputs & Network-First SW v7 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v6 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v7 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v6'), 'sw.js missing babuino-3d-v6 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v7'), 'sw.js missing babuino-3d-v7 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
-    assert.ok(swSrc.includes('./assets/bundle.js?v=22'), 'sw.js missing ./assets/bundle.js?v=22');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=23'), 'sw.js missing ./assets/bundle.js?v=23');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=22'), 'index.html missing ./assets/styles.css?v=22');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=22'), 'index.html missing ./assets/bundle.js?v=22');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=23'), 'index.html missing ./assets/styles.css?v=23');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=23'), 'index.html missing ./assets/bundle.js?v=23');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');

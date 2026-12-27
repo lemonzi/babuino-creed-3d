@@ -9,7 +9,7 @@
     "validate:levels": "node -e \"import('./src/levels.js').then(m => { const r = m.validateLevels(); console.log(JSON.stringify(r, null, 2)); if (!r.ok) process.exit(1); })\""
   },
   "dependencies": {
-    "three": "^0.174.0"
+    "three": "^0.162.0"
   },
   "devDependencies": {
     "esbuild": "^0.25.12"

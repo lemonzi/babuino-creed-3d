@@ -1716,7 +1716,7 @@ export class HUD {
 
   setRendererInfo(mode, info) {
     if (!this._el || !this._el.rendererFooter) return;
-    const label = mode === 'canvas3d' ? '3D Canvas-2D' : 'WebGL2';
+    const label = mode === 'canvas3d' ? '3D Canvas-2D' : (mode === 'webgl1' ? 'WebGL1' : 'WebGL2');
     const text = info ? `Engine: ${label} · ${info}` : `Engine: ${label}`;
     this._el.rendererFooter.textContent = text;
     this._el.rendererFooter.title = text;
