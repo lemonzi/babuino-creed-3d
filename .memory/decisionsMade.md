@@ -16,5 +16,10 @@
 - **Decision**: `validateLevels()` performs a full 3D BFS reachability check from `spawn` to the Viewpoint Spire solid AND verifies flush placement for every vault, hazard, brazier, checkpoint, perch, and Hay Bed.
 - **Rationale**: Every dramatic Kong/Gainer/Cork/Reverse chasm is cleanly clearable by its signature parkour move while also providing mid-chasm safety timber beams so players never soft-lock.
 
-## 2026-12-27 — Tooling & Offline Bundling
-- **Decision**: Pure ES Modules (`"type": "module"`) with minimal dependencies (`three`, `esbuild`) to produce both a GitHub Pages web bundle (`assets/bundle.js`) and a 100% offline single-file HTML build (`dist/babuino-creed-3d.html`).
+## 2026-12-27 — Tooling & Dual Output Bundling (GitHub Pages + Offline HTML)
+- **Decision**: Pure ES Modules (`"type": "module"`) with minimal dependencies (`three`, `esbuild`) via `scripts/build.js` to emit both GitHub Pages assets (`assets/bundle.js` + `assets/styles.css` referenced by `index.html`) and a 100% offline single-file HTML build (`dist/babuino-creed-3d.html`), audited for zero external network URLs.
+- **Rationale**: GitHub Pages serves fast cached static assets from `index.html` while `dist/babuino-creed-3d.html` remains an instantaneously portable single-file offline artifact.
+
+## 2026-12-27 — Landscape-First Multi-Touch 360° Joystick Architecture
+- **Decision**: Use screen-space normalized coordinates `(nx, ny) ∈ [-1, 1]` (`nx` left/right, `ny < 0` up/forward) from the bottom-left virtual joystick (`.ac-joystick-pad`) with independent `pointerId` tracking + `setPointerCapture` + `touch-action: none`, wired via `hudCallbacks.onJoystick(nx, ny)` -> `engine.setJoystick(nx, ny)`, separated from bottom-right action buttons and `4×2` parkour move pad (triggering on `pointerdown`).
+- **Rationale**: Eliminates thumb collisions and dropped multi-touch inputs on mobile landscape (`844×390`) while keeping desktop (`> 860px` & `pointer: fine`) completely uncluttered.

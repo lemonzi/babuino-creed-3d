@@ -1,0 +1,2590 @@
+/* ============================================================================
+ * Creed of the Canopy 3D: Babuino — 3D Mayan/Khmer Jungle Sanctuary World
+ * 100% offline procedural PBR CanvasTextures, custom atmospheric Sky Dome,
+ * volumetric-look 3D God-Ray cones, soaring Golden Eagle, Mayan pyramids,
+ * Ceiba/Banyan rainforest canopy, interactive parkour architecture, animated
+ * waterfalls/braziers/banners, Viewpoint Eagle Perch + Hay Bed, and real-time
+ * Assassin's Creed Eagle Vision material/lighting interpolation.
+ * ============================================================================ */
+
+import * as THREE from 'three';
+import { PALETTES } from './config.js';
+
+const _cA = new THREE.Color();
+const _cB = new THREE.Color();
+const _cOut = new THREE.Color();
+const _vA = new THREE.Vector3();
+
+function safeNum(v, fallback = 0) {
+  return Number.isFinite(v) ? v : fallback;
+}
+
+/* Deterministic seeded PRNG for consistent organic forest & stone placement */
+function makeRng(seed) {
+  let s = (seed | 0) || 1337;
+  return () => {
+    s = (s * 1664525 + 1013904223) | 0;
+    return ((s >>> 0) % 100000) / 100000;
+  };
+}
+
+/* --------------------------------------------------------------------------
+ * Offline Procedural CanvasTexture Builders (Headless-Safe)
+ * -------------------------------------------------------------------------- */
+function buildCanvasTexture(w, h, drawFn, { repeat = true, srgb = true } = {}) {
+  if (typeof document === 'undefined') {
+    const data = new Uint8Array(w * h * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 185; data[i + 1] = 175; data[i + 2] = 155; data[i + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    if (repeat) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) drawFn(ctx, w, h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+  } else {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createStoneTextures(pal) {
+  const rng = makeRng(4019);
+
+  // Diffuse weathered Mayan limestone ashlar + carved Assassin chevron frieze band
+  const map = buildCanvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = pal.stoneMortar;
+    ctx.fillRect(0, 0, w, h);
+
+    const rows = 8;
+    const rowH = h / rows;
+
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH;
+      const isFrieze = r === 1;
+      const cols = isFrieze ? 4 : (4 + (r % 2));
+      const colW = w / cols;
+      const offsetX = (r % 2) * colW * 0.5;
+
+      for (let c = -1; c <= cols; c++) {
+        const bx = c * colW + offsetX;
+        const pad = 4;
+        const bw = colW - pad * 2;
+        const bh = rowH - pad * 2;
+
+        // Individual weathered limestone tone variation
+        const shade = (rng() - 0.5) * 26;
+        _cA.set(pal.stoneBase);
+        const rr = Math.max(0, Math.min(255, Math.round(_cA.r * 255 + shade)));
+        const gg = Math.max(0, Math.min(255, Math.round(_cA.g * 255 + shade * 0.95)));
+        const bb = Math.max(0, Math.min(255, Math.round(_cA.b * 255 + shade * 0.85)));
+
+        const grad = ctx.createLinearGradient(bx, y + pad, bx, y + pad + bh);
+        grad.addColorStop(0, `rgb(${Math.min(255, rr + 18)},${Math.min(255, gg + 16)},${Math.min(255, bb + 12)})`);
+        grad.addColorStop(0.55, `rgb(${rr},${gg},${bb})`);
+        grad.addColorStop(1, `rgb(${Math.max(0, rr - 22)},${Math.max(0, gg - 20)},${Math.max(0, bb - 18)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(bx + pad, y + pad, bw, bh);
+
+        // Chiseled sunlit top-left bevel highlight
+        ctx.strokeStyle = 'rgba(255,248,225,0.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx + pad + 1, y + pad + 1, bw - 2, bh - 2);
+
+        // Carved Mayan / Assassin chevron & step-fret motif on frieze row
+        if (isFrieze) {
+          ctx.save();
+          ctx.strokeStyle = pal.stoneTrim;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 3.5;
+          const cx = bx + colW * 0.5;
+          const cy = y + rowH * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - bw * 0.34, cy + bh * 0.24);
+          ctx.lineTo(cx, cy - bh * 0.28);
+          ctx.lineTo(cx + bw * 0.34, cy + bh * 0.24);
+          ctx.stroke();
+
+          ctx.strokeStyle = pal.stoneDark;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - bw * 0.18, cy + bh * 0.24);
+          ctx.lineTo(cx, cy - bh * 0.04);
+          ctx.lineTo(cx + bw * 0.18, cy + bh * 0.24);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Fine limestone porous grain & weathering speckles
+    for (let i = 0; i < 2400; i++) {
+      const gx = rng() * w;
+      const gy = rng() * h;
+      const sz = 1 + rng() * 2.4;
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(255,248,230,0.09)' : 'rgba(28,22,18,0.12)';
+      ctx.fillRect(gx, gy, sz, sz);
+    }
+
+    // Subtle mossy seepage along top mortar courses
+    const mossGrad = ctx.createLinearGradient(0, 0, 0, h * 0.24);
+    mossGrad.addColorStop(0, pal.moss);
+    mossGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = mossGrad;
+    ctx.fillRect(0, 0, w, h * 0.24);
+    ctx.globalAlpha = 1.0;
+  }, { repeat: true, srgb: true });
+
+  // Matching grayscale bump map for crisp directional-sun limestone relief
+  const bump = buildCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1e1e1e';
+    ctx.fillRect(0, 0, w, h);
+
+    const rows = 8;
+    const rowH = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH;
+      const isFrieze = r === 1;
+      const cols = isFrieze ? 4 : (4 + (r % 2));
+      const colW = w / cols;
+      const offsetX = (r % 2) * colW * 0.5;
+      for (let c = -1; c <= cols; c++) {
+        const bx = c * colW + offsetX;
+        const pad = 2.5;
+        ctx.fillStyle = '#c8c8c8';
+        ctx.fillRect(bx + pad, y + pad, colW - pad * 2, rowH - pad * 2);
+        if (isFrieze) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          const cx = bx + colW * 0.5;
+          const cy = y + rowH * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - colW * 0.28, cy + rowH * 0.2);
+          ctx.lineTo(cx, cy - rowH * 0.24);
+          ctx.lineTo(cx + colW * 0.28, cy + rowH * 0.2);
+          ctx.stroke();
+        }
+      }
+    }
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(rng() * w, rng() * h, 2, 2);
+    }
+  }, { repeat: true, srgb: false });
+
+  return { map, bump };
+}
+
+function createMossCapTextures(pal) {
+  const rng = makeRng(7717);
+  const map = buildCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = pal.moss;
+    ctx.fillRect(0, 0, w, h);
+
+    // Rich layered jungle moss & sunlit golden-green lichen clusters
+    for (let i = 0; i < 420; i++) {
+      const x = rng() * w;
+      const y = rng() * h;
+      const rad = 4 + rng() * 14;
+      const roll = rng();
+      ctx.fillStyle = roll < 0.35 ? pal.mossDark : (roll < 0.78 ? pal.mossLight : pal.stoneBase);
+      ctx.globalAlpha = roll >= 0.78 ? 0.26 : 0.42;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }, { repeat: true, srgb: true });
+
+  const bump = buildCanvasTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#777777';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 650; i++) {
+      ctx.fillStyle = rng() < 0.5 ? '#c4c4c4' : '#3a3a3a';
+      ctx.globalAlpha = 0.38;
+      ctx.beginPath();
+      ctx.arc(rng() * w, rng() * h, 2 + rng() * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }, { repeat: true, srgb: false });
+
+  return { map, bump };
+}
+
+function createWoodTextures(pal) {
+  const rng = makeRng(9123);
+  const map = buildCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = pal.woodBase;
+    ctx.fillRect(0, 0, w, h);
+
+    const planks = 4;
+    const pH = h / planks;
+    for (let p = 0; p < planks; p++) {
+      const py = p * pH;
+      ctx.fillStyle = p % 2 === 0 ? pal.woodBase : pal.woodLight;
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(0, py, w, pH - 2);
+      ctx.globalAlpha = 1;
+
+      // Fine wood grain fibers
+      for (let g = 0; g < 36; g++) {
+        const gy = py + rng() * (pH - 3);
+        ctx.strokeStyle = rng() < 0.5 ? pal.woodDark : pal.woodLight;
+        ctx.globalAlpha = 0.26;
+        ctx.lineWidth = 1 + rng() * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.bezierCurveTo(w * 0.33, gy + (rng() - 0.5) * 6, w * 0.66, gy + (rng() - 0.5) * 6, w, gy);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.woodDark;
+      ctx.fillRect(0, py + pH - 2.5, w, 2.5);
+    }
+  }, { repeat: true, srgb: true });
+
+  const bump = buildCanvasTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#909090';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      ctx.strokeStyle = rng() < 0.5 ? '#d0d0d0' : '#404040';
+      ctx.lineWidth = 1.2;
+      const y = rng() * h;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+  }, { repeat: true, srgb: false });
+
+  return { map, bump };
+}
+
+function createBannerTexture(pal, variant = 'crimson') {
+  const isCrimson = variant === 'crimson';
+  return buildCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = isCrimson ? pal.clothCrimson : pal.clothWhite;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle linen weave
+    ctx.strokeStyle = isCrimson ? 'rgba(0,0,0,0.12)' : 'rgba(120,100,80,0.10)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < h; y += 6) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    for (let x = 0; x < w; x += 6) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+
+    // Gold border trim along left & right edges
+    ctx.fillStyle = pal.clothGold;
+    ctx.fillRect(10, 0, 12, h);
+    ctx.fillRect(w - 22, 0, 12, h);
+
+    // Iconic Assassin chevron insignia in center
+    ctx.save();
+    ctx.strokeStyle = isCrimson ? pal.clothGold : pal.clothCrimson;
+    ctx.lineWidth = 12;
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.25, h * 0.72);
+    ctx.lineTo(w * 0.50, h * 0.20);
+    ctx.lineTo(w * 0.75, h * 0.72);
+    ctx.stroke();
+
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.34, h * 0.56);
+    ctx.lineTo(w * 0.50, h * 0.68);
+    ctx.lineTo(w * 0.66, h * 0.56);
+    ctx.stroke();
+    ctx.restore();
+  }, { repeat: false, srgb: true });
+}
+
+function createWaterfallTexture(pal) {
+  const rng = makeRng(3311);
+  return buildCanvasTexture(256, 512, (ctx, w, h) => {
+    const baseGrad = ctx.createLinearGradient(0, 0, w, 0);
+    baseGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    baseGrad.addColorStop(0.12, pal.water);
+    baseGrad.addColorStop(0.5, pal.waterTop);
+    baseGrad.addColorStop(0.88, pal.water);
+    baseGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Vertical foaming water ribbons (tile cleanly vertically!)
+    for (let i = 0; i < 85; i++) {
+      const sx = 18 + rng() * (w - 36);
+      const sw = 3 + rng() * 14;
+      const sh = 65 + rng() * 180;
+      const sy = rng() * h;
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.58)');
+      g.addColorStop(0.7, 'rgba(220,255,252,0.34)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, sw, sh);
+      if (sy + sh > h) {
+        ctx.fillRect(sx, sy - h, sw, sh);
+      }
+    }
+  }, { repeat: true, srgb: true });
+}
+
+function createSoftHaloTexture() {
+  return buildCanvasTexture(128, 128, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, cx);
+    g.addColorStop(0.0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.24, 'rgba(255,250,230,0.75)');
+    g.addColorStop(0.55, 'rgba(255,220,160,0.22)');
+    g.addColorStop(1.0, 'rgba(255,200,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }, { repeat: false, srgb: true });
+}
+
+/* --------------------------------------------------------------------------
+ * Custom GLSL Atmospheric Sky Dome & Volumetric-Look 3D God-Ray Shaders
+ * -------------------------------------------------------------------------- */
+function createSkyDome(pal) {
+  const uniforms = {
+    uTop: { value: new THREE.Color(pal.skyTop) },
+    uMid: { value: new THREE.Color(pal.skyMid) },
+    uHorizon: { value: new THREE.Color(pal.skyHorizon) },
+    uBottom: { value: new THREE.Color(pal.skyBottom) },
+    uSunColor: { value: new THREE.Color(pal.sunHalo) },
+    uSunDir: { value: new THREE.Vector3(...pal.sunPos).normalize() },
+    uEagleVision: { value: 0.0 },
+    uTime: { value: 0.0 }
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uBottom;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      uniform float uEagleVision;
+      uniform float uTime;
+      varying vec3 vWorldDir;
+
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        float h = d.y;
+        vec3 col;
+        if (h < 0.0) {
+          col = mix(uHorizon, uBottom, clamp(-h * 3.0, 0.0, 1.0));
+        } else if (h < 0.24) {
+          col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
+        } else {
+          col = mix(uMid, uTop, smoothstep(0.24, 0.85, h));
+        }
+
+        // Warm atmospheric solar scatter glow
+        float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunColor * pow(sunAmt, 7.0) * 0.42;
+        col += vec3(1.0, 0.96, 0.86) * pow(sunAmt, 42.0) * 0.65;
+
+        // Subtle Animus grid latitude shimmer in Eagle Vision
+        if (uEagleVision > 0.02) {
+          float lat = smoothstep(0.96, 1.0, abs(sin(d.y * 38.0 - uTime * 1.4)));
+          float lon = smoothstep(0.97, 1.0, abs(sin(atan(d.x, d.z) * 18.0)));
+          col += vec3(0.18, 0.85, 1.0) * (lat + lon) * 0.12 * uEagleVision;
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+
+  const geo = new THREE.SphereGeometry(340, 28, 20);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  return { mesh, uniforms, geo, mat };
+}
+
+function createGodRayMaterial(colorHex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uOpacity: { value: 0.16 },
+      uTime: { value: 0.0 }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: false,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mvPos.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        // Soft edge fade using view-angle Fresnel so cylinder edges vanish completely
+        vec3 V = normalize(vViewPos);
+        float edge = pow(abs(dot(normalize(vNormalView), V)), 1.6);
+        // Smooth fade at top & bottom ends of the sunbeam shaft
+        float vFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+        float shimmer = 0.82 + 0.18 * sin(vUv.x * 18.84 + uTime * 0.7);
+        float alpha = edge * vFade * shimmer * uOpacity;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `
+  });
+}
+
+/* --------------------------------------------------------------------------
+ * World3D Class
+ * -------------------------------------------------------------------------- */
+export class World3D {
+  constructor(scene) {
+    this.scene = scene;
+    this.time = 0;
+    this.currentTheme = 'dawn';
+    this.palette = PALETTES.dawn;
+    this.evPalette = PALETTES.eagleVision;
+    this._sunDir = new THREE.Vector3(0.45, 0.58, -0.68).normalize();
+    this._sunPosBase = new THREE.Vector3(42, 48, -68);
+
+    // Fog
+    this.fog = new THREE.FogExp2(this.palette.fogColor, this.palette.fogDensity);
+    scene.fog = this.fog;
+
+    // Shared halo texture
+    this._haloTex = createSoftHaloTexture();
+
+    // Persistent Sky & Lighting Rig
+    this.sky = createSkyDome(this.palette);
+    scene.add(this.sky.mesh);
+
+    // Sun / Moon Glowing Disc + Halo anchored to sky dome
+    this.sunGroup = new THREE.Group();
+    this._sunCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfff8dc,
+      transparent: true,
+      opacity: 0.96,
+      fog: false,
+      depthWrite: false
+    });
+    this._sunCore = new THREE.Mesh(new THREE.CircleGeometry(14, 28), this._sunCoreMat);
+    this.sunGroup.add(this._sunCore);
+
+    this._sunHaloMat = new THREE.SpriteMaterial({
+      map: this._haloTex,
+      color: this.palette.sunHalo,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      depthWrite: false
+    });
+    this._sunHalo = new THREE.Sprite(this._sunHaloMat);
+    this._sunHalo.scale.set(92, 92, 1);
+    this.sunGroup.add(this._sunHalo);
+    scene.add(this.sunGroup);
+
+    // Lighting Rig: Hemisphere + Shadow-casting Sun Directional + Subtle Warm Fill
+    this.hemiLight = new THREE.HemisphereLight(
+      this.palette.hemiSky,
+      this.palette.hemiGround,
+      this.palette.hemiIntensity
+    );
+    scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(this.palette.sunColor, this.palette.sunIntensity);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 6;
+    this.sunLight.shadow.camera.far = 140;
+    const d = 28;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.00055;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.position.set(42, 48, -68);
+    scene.add(this.sunLight);
+    scene.add(this.sunLight.target);
+
+    this.fillLight = new THREE.DirectionalLight(this.palette.fillColor, this.palette.fillIntensity);
+    this.fillLight.position.set(-28, 18, 22);
+    scene.add(this.fillLight);
+
+    // 3 pooled dynamic warm brazier PointLights that follow the 3 closest braziers to the player!
+    this._brazierLights = [];
+    for (let i = 0; i < 3; i++) {
+      const pl = new THREE.PointLight(0xff842c, 0, 14, 1.8);
+      pl.castShadow = false;
+      scene.add(pl);
+      this._brazierLights.push(pl);
+    }
+
+    // Eagle Vision expanding 3D Animus wireframe pulse grid/ring around player
+    this._evPulseGroup = new THREE.Group();
+    this._evPulseRingGeo = new THREE.RingGeometry(0.88, 1.0, 6);
+    this._evPulseRingGeo.rotateX(-Math.PI * 0.5);
+    this._evPulseRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38f6ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this._evPulseRing = new THREE.Mesh(this._evPulseRingGeo, this._evPulseRingMat);
+    this._evPulseGroup.add(this._evPulseRing);
+
+    this._evPulseGrid = new THREE.PolarGridHelper(18, 12, 6, 36, 0x38f6ff, 0x1a78b5);
+    this._evPulseGrid.material.transparent = true;
+    this._evPulseGrid.material.opacity = 0;
+    this._evPulseGrid.material.blending = THREE.AdditiveBlending;
+    this._evPulseGrid.material.depthWrite = false;
+    this._evPulseGroup.add(this._evPulseGrid);
+    this._evPulseGroup.visible = false;
+    scene.add(this._evPulseGroup);
+
+    // Per-level container & tracked disposable resources
+    this.levelGroup = null;
+    this._levelDisposables = { geometries: [], materials: [], textures: [] };
+
+    // Animated entity lists populated in buildLevel()
+    this._animatedBanners = [];
+    this._animatedVines = [];
+    this._animatedBraziers = [];
+    this._animatedWaterfalls = [];
+    this._animatedRelics = [];
+    this._animatedCheckpoints = [];
+    this._vaultEntries = [];
+    this._godRayMats = [];
+    this._eagle = null;
+    this._viewpointVisual = null;
+    this._materials = {};
+    this._levelRef = null;
+  }
+
+  /* ------------------------------------------------------------------------
+   * Resource Tracking & Clean Disposal
+   * ------------------------------------------------------------------------ */
+  _trackGeo(g) {
+    this._levelDisposables.geometries.push(g);
+    return g;
+  }
+
+  _trackMat(m) {
+    this._levelDisposables.materials.push(m);
+    return m;
+  }
+
+  _trackTex(t) {
+    this._levelDisposables.textures.push(t);
+    return t;
+  }
+
+  _clearLevel() {
+    if (this.levelGroup) {
+      this.scene.remove(this.levelGroup);
+      this.levelGroup = null;
+    }
+    const d = this._levelDisposables;
+    for (let i = 0; i < d.geometries.length; i++) d.geometries[i].dispose();
+    for (let i = 0; i < d.materials.length; i++) d.materials[i].dispose();
+    for (let i = 0; i < d.textures.length; i++) d.textures[i].dispose();
+    d.geometries.length = 0;
+    d.materials.length = 0;
+    d.textures.length = 0;
+
+    this._animatedBanners.length = 0;
+    this._animatedVines.length = 0;
+    this._animatedBraziers.length = 0;
+    this._animatedWaterfalls.length = 0;
+    this._animatedRelics.length = 0;
+    this._animatedCheckpoints.length = 0;
+    this._vaultEntries.length = 0;
+    this._godRayMats.length = 0;
+    this._eagle = null;
+    this._viewpointVisual = null;
+    this._materials = {};
+    this._levelRef = null;
+  }
+
+  /* ------------------------------------------------------------------------
+   * Build Full 3D Jungle Sanctuary Level
+   * ------------------------------------------------------------------------ */
+  buildLevel(level) {
+    this._clearLevel();
+    if (!level) return;
+    this._levelRef = level;
+
+    const themeKey = (level.theme && PALETTES[level.theme]) ? level.theme : 'dawn';
+    this.currentTheme = themeKey;
+    const pal = PALETTES[themeKey];
+    this.palette = pal;
+
+    // Update sky, fog & sun rig to level palette
+    this._sunPosBase.set(pal.sunPos[0], pal.sunPos[1], pal.sunPos[2]);
+    this._sunDir.copy(this._sunPosBase).normalize();
+    this.sky.uniforms.uTop.value.set(pal.skyTop);
+    this.sky.uniforms.uMid.value.set(pal.skyMid);
+    this.sky.uniforms.uHorizon.value.set(pal.skyHorizon);
+    this.sky.uniforms.uBottom.value.set(pal.skyBottom);
+    this.sky.uniforms.uSunColor.value.set(pal.sunHalo);
+    this.sky.uniforms.uSunDir.value.copy(this._sunDir);
+
+    this.fog.color.set(pal.fogColor);
+    this.fog.density = pal.fogDensity;
+
+    this.hemiLight.color.set(pal.hemiSky);
+    this.hemiLight.groundColor.set(pal.hemiGround);
+    this.hemiLight.intensity = pal.hemiIntensity;
+    this.sunLight.color.set(pal.sunColor);
+    this.sunLight.intensity = pal.sunIntensity;
+    this.fillLight.color.set(pal.fillColor);
+    this.fillLight.intensity = pal.fillIntensity;
+    this._sunHaloMat.color.set(pal.sunHalo);
+
+    this.levelGroup = new THREE.Group();
+    this.levelGroup.name = `Level3D_${level.id || themeKey}`;
+    this.scene.add(this.levelGroup);
+
+    // Build procedural offline PBR textures for this theme
+    const stoneTex = createStoneTextures(pal);
+    const mossTex = createMossCapTextures(pal);
+    const woodTex = createWoodTextures(pal);
+    const bannerCrimsonTex = createBannerTexture(pal, 'crimson');
+    const bannerWhiteTex = createBannerTexture(pal, 'white');
+    const waterTex = createWaterfallTexture(pal);
+    this._trackTex(stoneTex.map);
+    this._trackTex(stoneTex.bump);
+    this._trackTex(mossTex.map);
+    this._trackTex(mossTex.bump);
+    this._trackTex(woodTex.map);
+    this._trackTex(woodTex.bump);
+    this._trackTex(bannerCrimsonTex);
+    this._trackTex(bannerWhiteTex);
+    this._trackTex(waterTex);
+
+    // Shared semantic PBR materials (enables instant Eagle Vision emissive modulation!)
+    const mats = {
+      stone: this._trackMat(new THREE.MeshStandardMaterial({
+        map: stoneTex.map,
+        bumpMap: stoneTex.bump,
+        bumpScale: 0.14,
+        roughness: 0.86,
+        metalness: 0.04,
+        color: 0xffffff
+      })),
+      stoneDark: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.stoneDark,
+        roughness: 0.92,
+        metalness: 0.05
+      })),
+      stoneTrim: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.stoneTrim,
+        roughness: 0.62,
+        metalness: 0.25
+      })),
+      moss: this._trackMat(new THREE.MeshStandardMaterial({
+        map: mossTex.map,
+        bumpMap: mossTex.bump,
+        bumpScale: 0.16,
+        roughness: 0.92,
+        metalness: 0.02,
+        color: 0xffffff
+      })),
+      wood: this._trackMat(new THREE.MeshStandardMaterial({
+        map: woodTex.map,
+        bumpMap: woodTex.bump,
+        bumpScale: 0.10,
+        roughness: 0.82,
+        metalness: 0.05,
+        color: 0xffffff
+      })),
+      ledgeGlow: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.ledgeHighlight,
+        roughness: 0.65,
+        metalness: 0.08,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      beamWood: this._trackMat(new THREE.MeshStandardMaterial({
+        map: woodTex.map,
+        bumpMap: woodTex.bump,
+        bumpScale: 0.10,
+        roughness: 0.78,
+        metalness: 0.06,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      wallStone: this._trackMat(new THREE.MeshStandardMaterial({
+        map: stoneTex.map,
+        bumpMap: stoneTex.bump,
+        bumpScale: 0.16,
+        roughness: 0.84,
+        metalness: 0.06,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      vaultStone: this._trackMat(new THREE.MeshStandardMaterial({
+        map: stoneTex.map,
+        bumpMap: stoneTex.bump,
+        bumpScale: 0.12,
+        roughness: 0.74,
+        metalness: 0.10,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      vaultWood: this._trackMat(new THREE.MeshStandardMaterial({
+        map: woodTex.map,
+        bumpMap: woodTex.bump,
+        bumpScale: 0.10,
+        roughness: 0.76,
+        metalness: 0.08,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      vaultCloth: this._trackMat(new THREE.MeshStandardMaterial({
+        map: bannerWhiteTex,
+        roughness: 0.72,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      bannerCrimson: this._trackMat(new THREE.MeshStandardMaterial({
+        map: bannerCrimsonTex,
+        roughness: 0.75,
+        metalness: 0.08,
+        side: THREE.DoubleSide
+      })),
+      bannerWhite: this._trackMat(new THREE.MeshStandardMaterial({
+        map: bannerWhiteTex,
+        roughness: 0.75,
+        metalness: 0.06,
+        side: THREE.DoubleSide
+      })),
+      hazardBase: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.hazardPrimary,
+        roughness: 0.55,
+        metalness: 0.42,
+        emissive: new THREE.Color(pal.hazardPrimary),
+        emissiveIntensity: 0.15
+      })),
+      hazardTip: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.hazardTip,
+        roughness: 0.35,
+        metalness: 0.52,
+        emissive: new THREE.Color(pal.hazardTip),
+        emissiveIntensity: 0.32
+      })),
+      relicGold: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.relicGlow,
+        roughness: 0.22,
+        metalness: 0.85,
+        emissive: new THREE.Color(pal.relicGlow),
+        emissiveIntensity: 0.65
+      })),
+      relicReticle: this._trackMat(new THREE.MeshBasicMaterial({
+        color: pal.animusCyan,
+        transparent: true,
+        opacity: 0.68,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })),
+      bark: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.barkColor,
+        roughness: 0.94,
+        metalness: 0.02
+      })),
+      canopyTop: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.canopyTop,
+        roughness: 0.85,
+        metalness: 0.02
+      })),
+      canopyMid: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.canopyMid,
+        roughness: 0.88,
+        metalness: 0.02
+      })),
+      canopyDark: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.canopyDark,
+        roughness: 0.92,
+        metalness: 0.02
+      })),
+      distantMountain: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.distantMountain,
+        roughness: 0.96,
+        metalness: 0.0
+      })),
+      midRuin: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.midRuin,
+        roughness: 0.92,
+        metalness: 0.03
+      })),
+      vine: this._trackMat(new THREE.MeshStandardMaterial({
+        color: pal.mossDark,
+        roughness: 0.88,
+        side: THREE.DoubleSide
+      })),
+      water: this._trackMat(new THREE.MeshBasicMaterial({
+        map: waterTex,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })),
+      waterGlow: this._trackMat(new THREE.MeshBasicMaterial({
+        map: waterTex,
+        color: pal.waterFoam,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })),
+      hayStraw: this._trackMat(new THREE.MeshStandardMaterial({
+        color: 0xe3b952,
+        roughness: 0.92,
+        metalness: 0.02,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      })),
+      crimsonPetal: this._trackMat(new THREE.MeshStandardMaterial({
+        color: 0xc9222b,
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+        emissive: new THREE.Color(0x3a0508),
+        emissiveIntensity: 0.25
+      }))
+    };
+    this._materials = mats;
+    this._waterTex = waterTex;
+
+    const courseLen = level.length || 220;
+    const rng = makeRng((level.index + 1) * 9001 + 17);
+
+    // 1. Distant 3D Mayan Vista (Pyramids, Aqueduct Arches, Jungle Mountains, Valley Mist)
+    this._buildDistantVista(courseLen, pal, mats, rng);
+
+    // 2. Organic 3D Rainforest Canopy (Ceiba/Banyan trees + Hanging swaying lianas)
+    this._buildRainforestCanopy(courseLen, level, mats, rng);
+
+    // 3. Volumetric-Look Angled 3D God-Ray Light Cones slicing through the canopy
+    this._buildGodRays(courseLen, pal, rng);
+
+    // 4. Interactive 3D Temple Architecture
+    const solids = level.solids || [];
+    for (let i = 0; i < solids.length; i++) this._buildSolid(solids[i], mats);
+
+    const vaults = level.vaults || [];
+    for (let i = 0; i < vaults.length; i++) this._buildVault(vaults[i], pal, mats);
+
+    const beams = level.beams || [];
+    for (let i = 0; i < beams.length; i++) this._buildBeam(beams[i], mats);
+
+    const walls = level.walls || [];
+    for (let i = 0; i < walls.length; i++) this._buildWall(walls[i], mats);
+
+    const hazards = level.hazards || [];
+    for (let i = 0; i < hazards.length; i++) this._buildHazard(hazards[i], mats);
+
+    const braziers = level.braziers || [];
+    for (let i = 0; i < braziers.length; i++) this._buildBrazier(braziers[i], pal, mats);
+
+    const waterfalls = level.waterfalls || [];
+    for (let i = 0; i < waterfalls.length; i++) this._buildWaterfall(waterfalls[i], pal, mats);
+
+    const relics = level.relics || [];
+    for (let i = 0; i < relics.length; i++) this._buildRelic(relics[i], pal, mats);
+
+    const checkpoints = level.checkpoints || [];
+    for (let i = 0; i < checkpoints.length; i++) this._buildCheckpoint(checkpoints[i], pal, mats);
+
+    if (level.viewpoint) {
+      this._buildViewpoint(level.viewpoint, pal, mats);
+    }
+
+    // 5. Soaring 3D Golden Eagle circling high above the Viewpoint!
+    this._buildSoaringEagle(level.viewpoint || { x: 0, y: 12, z: -courseLen + 20 });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 1. Distant 3D Vista: Stepped Mayan Pyramids, Aqueduct Arches & Mountains
+   * ------------------------------------------------------------------------ */
+  _buildDistantVista(courseLen, pal, mats, rng) {
+    const vista = new THREE.Group();
+    vista.name = 'DistantVista';
+    this.levelGroup.add(vista);
+
+    // Deep jungle chasm mist floor catching fog
+    const floorGeo = this._trackGeo(new THREE.PlaneGeometry(520, courseLen + 360));
+    floorGeo.rotateX(-Math.PI * 0.5);
+    const floorMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.canopyDark
+    }));
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.position.set(0, -24, -courseLen * 0.5 - 30);
+    vista.add(floor);
+
+    // Majestic stepped 3D Mayan Pyramids framing left (-X), right (+X), and far horizon (-Z)
+    const buildPyramid = (px, py, pz, baseSize, tiers, rotY, mat) => {
+      const g = new THREE.Group();
+      g.position.set(px, py, pz);
+      g.rotation.y = rotY;
+      let curY = 0;
+      for (let t = 0; t < tiers; t++) {
+        const frac = 1 - t / (tiers + 0.6);
+        const w = baseSize * frac;
+        const h = baseSize * 0.145;
+        const box = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w, h, w)), mat);
+        box.position.y = curY + h * 0.5;
+        g.add(box);
+        curY += h;
+      }
+      // Crowning Mayan sanctuary temple & roof-comb
+      const topW = baseSize * 0.24;
+      const topH = baseSize * 0.18;
+      const sanct = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(topW, topH, topW * 0.85)), mat);
+      sanct.position.y = curY + topH * 0.5;
+      g.add(sanct);
+
+      // Grand central stepped stairway ramp
+      const stairLen = Math.hypot(curY, baseSize * 0.42);
+      const stair = new THREE.Mesh(
+        this._trackGeo(new THREE.BoxGeometry(baseSize * 0.22, 1.4, stairLen)),
+        mats.stoneTrim
+      );
+      stair.position.set(0, curY * 0.48, baseSize * 0.26);
+      stair.rotation.x = Math.atan2(curY, baseSize * 0.42);
+      g.add(stair);
+
+      vista.add(g);
+    };
+
+    // Heroic far-horizon Mayan Citadel pyramid behind the Viewpoint
+    buildPyramid(-24, -22, -courseLen - 78, 56, 6, 0.22, mats.midRuin);
+    buildPyramid(44, -22, -courseLen - 102, 48, 5, -0.3, mats.distantMountain);
+    // Flanking canyon pyramids
+    buildPyramid(-66, -22, -48, 42, 5, 0.65, mats.midRuin);
+    buildPyramid(-74, -22, -142, 46, 5, 0.45, mats.midRuin);
+    buildPyramid(72, -22, -88, 44, 5, -0.58, mats.midRuin);
+    buildPyramid(68, -22, -172, 38, 4, -0.4, mats.midRuin);
+
+    // Ancient Ruined Mayan Aqueduct Arches spanning left & right canyon vistas
+    const buildAqueductSpan = (ax, ay, az, rotY, arches) => {
+      const g = new THREE.Group();
+      g.position.set(ax, ay, az);
+      g.rotation.y = rotY;
+      const span = 11.5;
+      const pierGeo = this._trackGeo(new THREE.BoxGeometry(2.8, 30, 3.2));
+      const lintelGeo = this._trackGeo(new THREE.BoxGeometry(span * arches + 4, 3.2, 3.8));
+      const archGeo = this._trackGeo(new THREE.TorusGeometry(span * 0.38, 1.15, 6, 12, Math.PI));
+
+      for (let i = 0; i <= arches; i++) {
+        const px = (i - arches * 0.5) * span;
+        const pier = new THREE.Mesh(pierGeo, mats.midRuin);
+        pier.position.set(px, 15, 0);
+        g.add(pier);
+        if (i < arches) {
+          const arch = new THREE.Mesh(archGeo, mats.midRuin);
+          arch.position.set(px + span * 0.5, 25.2, 0);
+          g.add(arch);
+        }
+      }
+      const deck = new THREE.Mesh(lintelGeo, mats.midRuin);
+      deck.position.set(0, 30.2, 0);
+      g.add(deck);
+      vista.add(g);
+    };
+
+    buildAqueductSpan(-38, -22, -62, 1.32, 4);
+    buildAqueductSpan(-42, -20, -158, 1.48, 3);
+    buildAqueductSpan(46, -22, -124, -1.36, 4);
+
+    // Misty layered 3D Jungle Mountain Ridges framing the full horizon (batched InstancedMesh)
+    const mtnGeo = this._trackGeo(new THREE.ConeGeometry(1, 1, 7));
+    const mtnInst = new THREE.InstancedMesh(mtnGeo, mats.distantMountain, 34);
+    const dummyM = new THREE.Object3D();
+    for (let i = 0; i < 34; i++) {
+      const ang = (i / 34) * Math.PI * 2;
+      const dist = 165 + rng() * 65;
+      const mx = Math.cos(ang) * dist;
+      const mz = -courseLen * 0.5 + Math.sin(ang) * (dist + courseLen * 0.36);
+      const rad = 34 + rng() * 44;
+      const h = 42 + rng() * 58;
+      dummyM.position.set(mx, -22 + h * 0.45, mz);
+      dummyM.rotation.set(0, rng() * Math.PI, 0);
+      dummyM.scale.set(rad, h, rad * (0.75 + rng() * 0.45));
+      dummyM.updateMatrix();
+      mtnInst.setMatrixAt(i, dummyM.matrix);
+    }
+    mtnInst.instanceMatrix.needsUpdate = true;
+    vista.add(mtnInst);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 2. Organic 3D Rainforest Canopy: Ceiba / Banyan Trees & Hanging Vines
+   *    (InstancedMesh-batched for 60fps; keeps +X Side-Camera corridor CLEAR!)
+   * ------------------------------------------------------------------------ */
+  _buildRainforestCanopy(courseLen, level, mats, rng) {
+    const forest = new THREE.Group();
+    forest.name = 'RainforestCanopy';
+    this.levelGroup.add(forest);
+
+    const trunkGeo = this._trackGeo(new THREE.CylinderGeometry(0.55, 1.05, 1, 8));
+    const rootGeo = this._trackGeo(new THREE.BoxGeometry(0.42, 4.2, 2.2));
+    const boughGeo = this._trackGeo(new THREE.CylinderGeometry(0.24, 0.46, 1, 6));
+    const foliageGeo = this._trackGeo(new THREE.DodecahedronGeometry(1, 1));
+    const vineGeo = this._trackGeo(new THREE.CylinderGeometry(0.035, 0.025, 1, 5));
+    vineGeo.translate(0, -0.5, 0);
+
+    // Collect world-space transforms for each instanced bucket
+    const trunkMats = [];
+    const rootMats = [];
+    const boughMats = [];
+    const topMats = [];
+    const midMats = [];
+    const darkMats = [];
+
+    const tmp = new THREE.Object3D();
+    const pushM = (arr) => {
+      tmp.updateMatrix();
+      arr.push(tmp.matrix.clone());
+    };
+
+    const addCeibaTree = (tx, ty, tz, scale, sideSign) => {
+      const trunkH = (16 + rng() * 10) * scale;
+      const leanX = -sideSign * (0.06 + rng() * 0.08);
+      const leanZ = (rng() - 0.5) * 0.08;
+
+      // Main gnarled trunk
+      tmp.position.set(tx, ty + trunkH * 0.5, tz);
+      tmp.rotation.set(leanZ, rng() * 6.28, leanX, 'XYZ');
+      tmp.scale.set(scale * 1.15, trunkH, scale * 1.15);
+      pushM(trunkMats);
+
+      // 4 flared jungle buttress roots
+      for (let r = 0; r < 4; r++) {
+        const ra = (r / 4) * Math.PI * 2 + rng() * 0.4;
+        tmp.position.set(tx + Math.cos(ra) * 0.9 * scale, ty + 1.6 * scale, tz + Math.sin(ra) * 0.9 * scale);
+        tmp.rotation.set(0.34, -ra + Math.PI * 0.5, 0, 'YXZ');
+        tmp.scale.setScalar(scale);
+        pushM(rootMats);
+      }
+
+      const topX = tx - Math.sin(leanX) * trunkH;
+      const topY = ty + trunkH * 0.92;
+      const topZ = tz + Math.sin(leanZ) * trunkH;
+
+      // 3 spreading canopy boughs + multi-lobe sunlit-top / cool-underside foliage clusters
+      const boughCount = 3;
+      for (let b = 0; b < boughCount; b++) {
+        const ba = (b / boughCount) * Math.PI * 2 + (sideSign > 0 ? Math.PI : 0) + (rng() - 0.5) * 0.6;
+        const bLen = (5.5 + rng() * 4.2) * scale;
+        const dx = Math.cos(ba) * bLen * 0.48;
+        const dz = Math.sin(ba) * bLen * 0.48;
+
+        tmp.position.set(topX + dx, topY + bLen * 0.16, topZ + dz);
+        tmp.rotation.set(1.05, -ba + Math.PI * 0.5, 0, 'YXZ');
+        tmp.scale.set(scale, bLen, scale);
+        pushM(boughMats);
+
+        const cx = topX + Math.cos(ba) * bLen * 0.85;
+        const cy = topY + bLen * 0.38;
+        const cz = topZ + Math.sin(ba) * bLen * 0.85;
+        const rad = (3.4 + rng() * 2.2) * scale;
+
+        // Cool emerald underside lobe
+        tmp.position.set(cx, cy - rad * 0.25, cz);
+        tmp.rotation.set(0, rng() * 6.28, 0, 'XYZ');
+        tmp.scale.set(rad * 1.15, rad * 0.58, rad * 1.1);
+        pushM(darkMats);
+
+        // Mid foliage crown
+        tmp.position.set(cx + (rng() - 0.5) * 1.2, cy + rad * 0.12, cz + (rng() - 0.5) * 1.2);
+        tmp.rotation.set(0, rng() * 6.28, 0, 'XYZ');
+        tmp.scale.set(rad * 1.08, rad * 0.65, rad * 1.05);
+        pushM(midMats);
+
+        // Warm sunlit upper crown lobe
+        tmp.position.set(cx + 0.5, cy + rad * 0.52, cz - 0.4);
+        tmp.rotation.set(0, rng() * 6.28, 0, 'XYZ');
+        tmp.scale.set(rad * 0.84, rad * 0.52, rad * 0.84);
+        pushM(topMats);
+
+        // Gently swaying hanging 3D jungle liana / vine from canopy bough
+        if (rng() < 0.45) {
+          const vLen = 5.5 + rng() * 7.5;
+          const vine = new THREE.Mesh(vineGeo, mats.vine);
+          vine.position.set(cx + (rng() - 0.5) * 2.0, cy - rad * 0.3, cz + (rng() - 0.5) * 2.0);
+          vine.scale.set(1, vLen, 1);
+          forest.add(vine);
+          this._animatedVines.push({
+            mesh: vine,
+            phase: rng() * Math.PI * 2,
+            speed: 0.9 + rng() * 0.7,
+            amp: 0.045 + rng() * 0.055
+          });
+        }
+      }
+
+      // Central crowning dome
+      const crownRad = (4.0 + rng() * 1.8) * scale;
+      tmp.position.set(topX, topY + crownRad * 0.55, topZ);
+      tmp.rotation.set(0, rng() * 6.28, 0, 'XYZ');
+      tmp.scale.set(crownRad * 1.2, crownRad * 0.68, crownRad * 1.2);
+      pushM(topMats);
+    };
+
+    // Left canyon wall (-X): dense, dramatic cathedral Ceiba jungle framing both Chase & Side views!
+    for (let z = 14; z >= -courseLen - 34; z -= 14.5) {
+      const tx = -12.5 - rng() * 13.0;
+      const ty = -10.5 - rng() * 4.5;
+      const tz = z + (rng() - 0.5) * 5.0;
+      addCeibaTree(tx, ty, tz, 0.92 + rng() * 0.52, -1);
+
+      if (rng() < 0.72) {
+        addCeibaTree(-26 - rng() * 16, -13 - rng() * 4, tz - 5, 1.15 + rng() * 0.55, -1);
+      }
+    }
+
+    // Right canyon wall (+X): placed at x >= 21 so Side-Profile camera at x = +13.5 stays 100% CLEAR!
+    for (let z = 10; z >= -courseLen - 34; z -= 17.5) {
+      const tx = 21.5 + rng() * 12.0;
+      const ty = -9.5 - rng() * 4.5;
+      const tz = z + (rng() - 0.5) * 6.0;
+      addCeibaTree(tx, ty, tz, 1.05 + rng() * 0.52, 1);
+    }
+
+    // Low lush fern/shrub clusters below canyon rims
+    for (let z = 6; z >= -courseLen - 10; z -= 11) {
+      const side = rng() < 0.6 ? -1 : 1;
+      const bx = side < 0 ? (-7.8 - rng() * 5.5) : (8.4 + rng() * 5.0);
+      const r = 1.8 + rng() * 2.2;
+      tmp.position.set(bx, -5.2 - rng() * 3.5, z + (rng() - 0.5) * 4);
+      tmp.rotation.set(0, rng() * 6.28, 0, 'XYZ');
+      tmp.scale.set(r * 1.2, r * 0.65, r * 1.15);
+      pushM(rng() < 0.5 ? midMats : topMats);
+    }
+
+    const commitInst = (geo, mat, matrices) => {
+      if (matrices.length === 0) return;
+      const im = new THREE.InstancedMesh(geo, mat, matrices.length);
+      for (let i = 0; i < matrices.length; i++) im.setMatrixAt(i, matrices[i]);
+      im.instanceMatrix.needsUpdate = true;
+      forest.add(im);
+    };
+
+    commitInst(trunkGeo, mats.bark, trunkMats);
+    commitInst(rootGeo, mats.bark, rootMats);
+    commitInst(boughGeo, mats.bark, boughMats);
+    commitInst(foliageGeo, mats.canopyDark, darkMats);
+    commitInst(foliageGeo, mats.canopyMid, midMats);
+    commitInst(foliageGeo, mats.canopyTop, topMats);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 3. Volumetric-Look Angled 3D God-Ray Light Cones
+   * ------------------------------------------------------------------------ */
+  _buildGodRays(courseLen, pal, rng) {
+    const raysGroup = new THREE.Group();
+    raysGroup.name = 'GodRays';
+    this.levelGroup.add(raysGroup);
+
+    const rayGeo = this._trackGeo(new THREE.CylinderGeometry(1.6, 5.2, 42, 16, 1, true));
+    const count = 15;
+    const tiltZ = -0.34;
+    const tiltX = pal.sunPos[0] >= 0 ? -0.32 : 0.32;
+
+    for (let i = 0; i < count; i++) {
+      const mat = this._trackMat(createGodRayMaterial(pal.rayColor));
+      mat.uniforms.uOpacity.value = 0.10 + rng() * 0.08;
+      this._godRayMats.push(mat);
+
+      const mesh = new THREE.Mesh(rayGeo, mat);
+      const z = -6 - (i / count) * (courseLen + 10) + (rng() - 0.5) * 6;
+      const x = (rng() - 0.5) * 14;
+      mesh.position.set(x, 12 + rng() * 6, z);
+      mesh.rotation.set(tiltZ, rng() * 0.5, tiltX);
+      mesh.scale.set(0.85 + rng() * 0.55, 1.0, 0.85 + rng() * 0.55);
+      mesh.renderOrder = 6;
+      raysGroup.add(mesh);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4A. Interactive 3D Solids (Weathered Mayan Temple Masonry + Moss + Banners)
+   * ------------------------------------------------------------------------ */
+  _buildSolid(s, mats) {
+    const group = new THREE.Group();
+    // Solid coordinate convention: s.y is TOP surface Y, extends downward to s.y - s.h
+    const centerY = s.y - s.h * 0.5;
+    group.position.set(s.x, centerY, s.z);
+    this.levelGroup.add(group);
+
+    // Main masonry block with per-block world-scaled UVs so bricks stay crisp!
+    const geo = this._trackGeo(new THREE.BoxGeometry(s.w, s.h, s.d));
+    const uvAttr = geo.attributes.uv;
+    const normAttr = geo.attributes.normal;
+    const tileScale = 0.22;
+    for (let i = 0; i < uvAttr.count; i++) {
+      const nx = Math.abs(normAttr.getX(i));
+      const ny = Math.abs(normAttr.getY(i));
+      const u = uvAttr.getX(i);
+      const v = uvAttr.getY(i);
+      if (nx > 0.5) {
+        uvAttr.setXY(i, u * s.d * tileScale, v * s.h * tileScale);
+      } else if (ny > 0.5) {
+        uvAttr.setXY(i, u * s.w * tileScale, v * s.d * tileScale);
+      } else {
+        uvAttr.setXY(i, u * s.w * tileScale, v * s.h * tileScale);
+      }
+    }
+    uvAttr.needsUpdate = true;
+
+    const mainMesh = new THREE.Mesh(geo, mats.stone);
+    mainMesh.castShadow = true;
+    mainMesh.receiveShadow = true;
+    group.add(mainMesh);
+
+    const topLocalY = s.h * 0.5;
+
+    // Stepped Mayan stone cornice rim right under top cap
+    const corniceH = Math.min(0.42, s.h * 0.32);
+    const corniceGeo = this._trackGeo(new THREE.BoxGeometry(s.w + 0.34, corniceH, s.d + 0.34));
+    const cornice = new THREE.Mesh(corniceGeo, mats.stoneTrim);
+    cornice.position.y = topLocalY - corniceH * 0.55;
+    cornice.castShadow = true;
+    cornice.receiveShadow = true;
+    group.add(cornice);
+
+    // Lush overhanging mossy cap stone (leaving a clean runnable center path)
+    if (s.moss) {
+      const mossCapGeo = this._trackGeo(new THREE.BoxGeometry(s.w + 0.16, 0.14, s.d + 0.16));
+      const mossCap = new THREE.Mesh(mossCapGeo, mats.moss);
+      mossCap.position.y = topLocalY - 0.04;
+      mossCap.receiveShadow = true;
+      group.add(mossCap);
+
+      // Subtle worn carved sandstone runner slab down the middle
+      const pathGeo = this._trackGeo(new THREE.BoxGeometry(Math.max(1.8, s.w * 0.58), 0.06, s.d - 0.25));
+      const pathSlab = new THREE.Mesh(pathGeo, mats.stone);
+      pathSlab.position.y = topLocalY + 0.005;
+      pathSlab.receiveShadow = true;
+      group.add(pathSlab);
+    }
+
+    // Iconic Assassin white parkour cloth / chalk climbable edge strips (glow cyan in Eagle Vision!)
+    const lipGeo = this._trackGeo(new THREE.BoxGeometry(Math.min(s.w * 0.72, 5.2), 0.11, 0.22));
+    const frontLip = new THREE.Mesh(lipGeo, mats.ledgeGlow);
+    frontLip.position.set(0, topLocalY - 0.01, s.d * 0.5 + 0.04);
+    group.add(frontLip);
+
+    const backLip = new THREE.Mesh(lipGeo, mats.ledgeGlow);
+    backLip.position.set(0, topLocalY - 0.01, -s.d * 0.5 - 0.04);
+    group.add(backLip);
+
+    // Hanging white Assassin parkour cloth drape over the front climbable lip!
+    const drapeGeo = this._trackGeo(new THREE.PlaneGeometry(1.35, Math.min(2.1, s.h * 0.65), 1, 5));
+    const drape = new THREE.Mesh(drapeGeo, mats.vaultCloth);
+    drape.position.set(0, topLocalY - Math.min(1.05, s.h * 0.32), s.d * 0.5 + 0.20);
+    group.add(drape);
+    this._registerAnimatedCloth(drape, (s.seed || 1) * 0.17, 0.12);
+
+    // Recessed carved Mayan arched pilasters along vertical side facades (for tall temple blocks)
+    if (s.niches && s.h >= 4.0) {
+      const baySpacing = 5.2;
+      const bays = Math.max(1, Math.min(5, Math.floor((s.d - 1.5) / baySpacing)));
+      const pilasterH = Math.min(s.h - 0.8, 10.5);
+      const pilGeo = this._trackGeo(new THREE.BoxGeometry(0.36, pilasterH, 0.78));
+      const nicheGeo = this._trackGeo(new THREE.BoxGeometry(0.18, Math.min(pilasterH * 0.66, 5.6), 2.1));
+
+      for (let b = 0; b <= bays; b++) {
+        const bz = -s.d * 0.5 + 1.1 + (b / Math.max(1, bays)) * (s.d - 2.2);
+        // Pilasters on both left & right sides
+        for (const side of [-1, 1]) {
+          const pil = new THREE.Mesh(pilGeo, mats.stone);
+          pil.position.set(side * (s.w * 0.5 + 0.12), topLocalY - pilasterH * 0.5 - 0.45, bz);
+          group.add(pil);
+
+          if (b < bays) {
+            const nz = bz + (s.d - 2.2) / (bays * 2);
+            const niche = new THREE.Mesh(nicheGeo, mats.stoneDark);
+            niche.position.set(side * (s.w * 0.5 + 0.04), topLocalY - pilasterH * 0.44 - 0.5, nz);
+            group.add(niche);
+          }
+        }
+      }
+    }
+
+    // Trailing ivy strips draping down mossy blocks
+    if (s.moss && s.h >= 3.0) {
+      const ivyRng = makeRng((s.seed || 17) * 31);
+      const ivyGeo = this._trackGeo(new THREE.PlaneGeometry(0.55, 1, 1, 4));
+      ivyGeo.translate(0, -0.5, 0);
+      const ivyCount = Math.min(6, Math.max(2, Math.floor(s.d / 5)));
+      for (let iv = 0; iv < ivyCount; iv++) {
+        const side = iv % 2 === 0 ? -1 : 1;
+        const ivyLen = Math.min(s.h * 0.65, 2.6 + ivyRng() * 4.5);
+        const ivy = new THREE.Mesh(ivyGeo, mats.vine);
+        ivy.position.set(
+          side * (s.w * 0.5 + 0.19),
+          topLocalY - 0.12,
+          (ivyRng() - 0.5) * (s.d - 2.0)
+        );
+        ivy.rotation.y = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        ivy.scale.set(0.8 + ivyRng() * 0.6, ivyLen, 1);
+        group.add(ivy);
+        this._animatedVines.push({
+          mesh: ivy,
+          phase: ivyRng() * 6.28,
+          speed: 1.3 + ivyRng() * 0.6,
+          amp: 0.04
+        });
+      }
+    }
+
+    // Iconic fluttering 3D Assassin Cloth Banners flanking the temple causeway!
+    if (s.banner) {
+      const bannerMat = s.banner === 'crimson' ? mats.bannerCrimson : mats.bannerWhite;
+      const poleGeo = this._trackGeo(new THREE.CylinderGeometry(0.075, 0.095, 5.2, 6));
+      const crossGeo = this._trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6));
+      crossGeo.rotateZ(Math.PI * 0.5);
+      const clothGeo = this._trackGeo(new THREE.PlaneGeometry(1.18, 3.3, 2, 7));
+
+      const sideXs = [-s.w * 0.5 + 0.48, s.w * 0.5 - 0.48];
+      const poleZ = Math.min(s.d * 0.32, 6.0);
+      for (let i = 0; i < sideXs.length; i++) {
+        const bx = sideXs[i];
+        const pole = new THREE.Mesh(poleGeo, mats.wood);
+        pole.position.set(bx, topLocalY + 2.6, poleZ);
+        pole.castShadow = true;
+        group.add(pole);
+
+        const cross = new THREE.Mesh(crossGeo, mats.stoneTrim);
+        cross.position.set(bx, topLocalY + 4.95, poleZ);
+        group.add(cross);
+
+        const cloth = new THREE.Mesh(clothGeo, bannerMat);
+        cloth.position.set(bx, topLocalY + 3.25, poleZ + 0.06);
+        cloth.castShadow = true;
+        group.add(cloth);
+        this._registerAnimatedCloth(cloth, (s.seed || 7) + i * 1.9, 0.24);
+      }
+    }
+  }
+
+  _registerAnimatedCloth(mesh, phase, amp = 0.20) {
+    // Store base positions so we can animate smooth wind waves without drift
+    const pos = mesh.geometry.attributes.position;
+    const base = new Float32Array(pos.array.length);
+    base.set(pos.array);
+    this._animatedBanners.push({ mesh, base, phase, amp });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4B. Sculpted 3D Vaults (Altar, Crate, Rail, Log) + Golden Near-Vault Aura
+   * ------------------------------------------------------------------------ */
+  _buildVault(v, pal, mats) {
+    const group = new THREE.Group();
+    // Vaults have base Y = v.y flush on solid, extending upward to v.y + v.h
+    group.position.set(v.x, v.y, v.z);
+    this.levelGroup.add(group);
+
+    if (v.kind === 'rail') {
+      // Sculpted twin carved posts + stout timber vault bar wrapped in AC cloth
+      const postGeo = this._trackGeo(new THREE.BoxGeometry(0.32, v.h, 0.34));
+      for (const sx of [-v.w * 0.42, v.w * 0.42]) {
+        const post = new THREE.Mesh(postGeo, mats.vaultStone);
+        post.position.set(sx, v.h * 0.5, 0);
+        post.castShadow = true;
+        post.receiveShadow = true;
+        group.add(post);
+      }
+      const railGeo = this._trackGeo(new THREE.CylinderGeometry(0.15, 0.15, v.w, 10));
+      railGeo.rotateZ(Math.PI * 0.5);
+      const rail = new THREE.Mesh(railGeo, mats.vaultWood);
+      rail.position.set(0, v.h - 0.15, 0);
+      rail.castShadow = true;
+      group.add(rail);
+    } else if (v.kind === 'log') {
+      // Fallen gnarled mossy jungle log resting on stone chocks
+      const logGeo = this._trackGeo(new THREE.CylinderGeometry(v.h * 0.46, v.h * 0.50, v.w, 12));
+      logGeo.rotateZ(Math.PI * 0.5);
+      const log = new THREE.Mesh(logGeo, mats.vaultWood);
+      log.position.set(0, v.h * 0.5, 0);
+      log.castShadow = true;
+      log.receiveShadow = true;
+      group.add(log);
+
+      const chockGeo = this._trackGeo(new THREE.BoxGeometry(0.45, 0.36, v.d * 0.9));
+      for (const sx of [-v.w * 0.34, v.w * 0.34]) {
+        const chock = new THREE.Mesh(chockGeo, mats.vaultStone);
+        chock.position.set(sx, 0.18, 0);
+        group.add(chock);
+      }
+    } else if (v.kind === 'crate') {
+      // Cross-braced mossy jungle timber crate with gold/bronze corner bands
+      const bodyGeo = this._trackGeo(new THREE.BoxGeometry(v.w * 0.88, v.h, v.d * 0.92));
+      const body = new THREE.Mesh(bodyGeo, mats.vaultWood);
+      body.position.set(0, v.h * 0.5, 0);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const trimGeo = this._trackGeo(new THREE.BoxGeometry(v.w * 0.92, 0.14, v.d * 0.98));
+      const topTrim = new THREE.Mesh(trimGeo, mats.stoneTrim);
+      topTrim.position.set(0, v.h - 0.08, 0);
+      group.add(topTrim);
+      const botTrim = new THREE.Mesh(trimGeo, mats.stoneTrim);
+      botTrim.position.set(0, 0.08, 0);
+      group.add(botTrim);
+    } else {
+      // Iconic carved Mayan Stone Altar (stepped plinth + overhanging slab + gold frieze)
+      const plinthGeo = this._trackGeo(new THREE.BoxGeometry(v.w * 0.92, v.h * 0.72, v.d * 0.86));
+      const plinth = new THREE.Mesh(plinthGeo, mats.vaultStone);
+      plinth.position.set(0, v.h * 0.36, 0);
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      group.add(plinth);
+
+      const slabGeo = this._trackGeo(new THREE.BoxGeometry(v.w, v.h * 0.28, v.d));
+      const slab = new THREE.Mesh(slabGeo, mats.vaultStone);
+      slab.position.set(0, v.h - v.h * 0.14, 0);
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      group.add(slab);
+
+      const bandGeo = this._trackGeo(new THREE.BoxGeometry(v.w + 0.06, 0.11, v.d + 0.06));
+      const band = new THREE.Mesh(bandGeo, mats.stoneTrim);
+      band.position.set(0, v.h - v.h * 0.28, 0);
+      group.add(band);
+    }
+
+    // Iconic Assassin's Creed White/Crimson runner cloth draped cleanly across the vault center!
+    if (v.cloth !== false) {
+      const clothW = Math.min(1.15, v.w * 0.42);
+      const topCloth = new THREE.Mesh(
+        this._trackGeo(new THREE.BoxGeometry(clothW, 0.05, v.d + 0.08)),
+        mats.vaultCloth
+      );
+      topCloth.position.set(0, v.h + 0.015, 0);
+      group.add(topCloth);
+
+      // Front & back hanging cloth flaps
+      const flapGeo = this._trackGeo(new THREE.PlaneGeometry(clothW, v.h * 0.68, 1, 4));
+      for (const side of [-1, 1]) {
+        const flap = new THREE.Mesh(flapGeo, mats.vaultCloth);
+        flap.position.set(0, v.h - v.h * 0.34, side * (v.d * 0.5 + 0.05));
+        group.add(flap);
+      }
+    }
+
+    // Pulsing Golden 3D Highlight Frame / Aura (illuminates when player.nearVault === v!)
+    const auraGroup = new THREE.Group();
+    const boxEdges = this._trackGeo(new THREE.EdgesGeometry(new THREE.BoxGeometry(v.w + 0.24, v.h + 0.16, v.d + 0.24)));
+    const auraLineMat = this._trackMat(new THREE.LineBasicMaterial({
+      color: pal.vaultHighlight,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const auraWire = new THREE.LineSegments(boxEdges, auraLineMat);
+    auraWire.position.set(0, v.h * 0.5 + 0.04, 0);
+    auraGroup.add(auraWire);
+
+    const auraShellMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.vaultHighlight,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const auraShell = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(v.w + 0.20, v.h + 0.12, v.d + 0.20)),
+      auraShellMat
+    );
+    auraShell.position.set(0, v.h * 0.5 + 0.03, 0);
+    auraGroup.add(auraShell);
+    auraGroup.visible = false;
+    group.add(auraGroup);
+
+    this._vaultEntries.push({
+      vault: v,
+      auraGroup,
+      auraLineMat,
+      auraShellMat,
+      intensity: 0
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4C. Aged Timber Parkour Beams & Stone Ledges (Wrapped in White AC Cloth)
+   * ------------------------------------------------------------------------ */
+  _buildBeam(b, mats) {
+    const group = new THREE.Group();
+    // Beam convention: b.y is TOP surface Y
+    group.position.set(b.x, b.y - b.h * 0.5, b.z);
+    this.levelGroup.add(group);
+
+    const isStone = b.kind === 'stone_ledge';
+    const geo = this._trackGeo(new THREE.BoxGeometry(b.w, b.h, b.d));
+    const mesh = new THREE.Mesh(geo, isStone ? mats.wallStone : mats.beamWood);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+
+    // Decorative underside stone corbels or timber cross-struts
+    const strutGeo = this._trackGeo(new THREE.BoxGeometry(0.32, 0.34, b.d * 0.78));
+    for (const sx of [-b.w * 0.36, b.w * 0.36]) {
+      const strut = new THREE.Mesh(strutGeo, isStone ? mats.stoneDark : mats.wood);
+      strut.position.set(sx, -b.h * 0.72, 0);
+      group.add(strut);
+    }
+
+    // Iconic Assassin white cloth wrap & glowing rim strip
+    const clothBand = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(Math.min(1.4, b.w * 0.38), b.h + 0.06, b.d + 0.08)),
+      mats.ledgeGlow
+    );
+    group.add(clothBand);
+
+    // Subtle fluttering white pennant tab hanging beneath beam
+    const tabGeo = this._trackGeo(new THREE.PlaneGeometry(0.62, 1.05, 1, 4));
+    const tab = new THREE.Mesh(tabGeo, mats.vaultCloth);
+    tab.position.set(0, -b.h * 0.5 - 0.52, b.d * 0.5 + 0.03);
+    group.add(tab);
+    this._registerAnimatedCloth(tab, (b.x * 3 + b.z) * 0.25, 0.14);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4D. Climbable Vertical Temple Monolith Walls (Handhold Ledges + Chalk)
+   * ------------------------------------------------------------------------ */
+  _buildWall(w, mats) {
+    const group = new THREE.Group();
+    // Wall convention: w.y is BOTTOM Y, extends upward to w.y + w.h
+    group.position.set(w.x, w.y + w.h * 0.5, w.z);
+    this.levelGroup.add(group);
+
+    const body = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w.w, w.h, w.d)), mats.wallStone);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Inner playable face faces +X if side === 'left', or -X if side === 'right'
+    const innerDir = w.side === 'right' ? -1 : 1;
+    const faceX = innerDir * (w.w * 0.5 + 0.08);
+
+    // Protruding horizontal stone handhold ledges + white AC parkour chalk/cloth marks!
+    const ledgeCount = Math.max(3, Math.floor(w.h / 1.55));
+    const ledgeGeo = this._trackGeo(new THREE.BoxGeometry(0.24, 0.18, w.d * 0.84));
+    const chalkGeo = this._trackGeo(new THREE.BoxGeometry(0.06, 0.12, w.d * 0.62));
+
+    for (let i = 0; i < ledgeCount; i++) {
+      const ly = -w.h * 0.5 + 1.1 + (i / ledgeCount) * (w.h - 1.6);
+      const ledge = new THREE.Mesh(ledgeGeo, mats.stoneTrim);
+      ledge.position.set(faceX, ly, 0);
+      group.add(ledge);
+
+      const chalk = new THREE.Mesh(chalkGeo, mats.ledgeGlow);
+      chalk.position.set(faceX + innerDir * 0.12, ly + 0.05, 0);
+      group.add(chalk);
+    }
+
+    // Mossy stone capstone on top of wall monolith
+    const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(w.w + 0.24, 0.28, w.d + 0.24)), mats.moss);
+    cap.position.y = w.h * 0.5 + 0.12;
+    group.add(cap);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4E. High-Contrast 3D Jungle Thorn Briars & Crimson-Tipped Bronze Spikes
+   * ------------------------------------------------------------------------ */
+  _buildHazard(hz, mats) {
+    const group = new THREE.Group();
+    // Hazard convention: hz.y is BASE Y flush on solid, extending upward to hz.y + hz.h
+    group.position.set(hz.x, hz.y, hz.z);
+    this.levelGroup.add(group);
+
+    if (hz.kind === 'spikes') {
+      // Dark ornate Mayan bronze plate bristling with wicked crimson-tipped spikes
+      const base = new THREE.Mesh(
+        this._trackGeo(new THREE.BoxGeometry(hz.w, 0.16, hz.d)),
+        mats.hazardBase
+      );
+      base.position.y = 0.08;
+      group.add(base);
+
+      const cols = Math.max(4, Math.round(hz.w / 0.65));
+      const rows = Math.max(2, Math.round(hz.d / 0.68));
+      const shaftGeo = this._trackGeo(new THREE.ConeGeometry(0.11, hz.h * 0.72, 5));
+      const tipGeo = this._trackGeo(new THREE.ConeGeometry(0.075, hz.h * 0.45, 5));
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const sx = -hz.w * 0.44 + (c / Math.max(1, cols - 1)) * (hz.w * 0.88);
+          const sz = -hz.d * 0.36 + (r / Math.max(1, rows - 1)) * (hz.d * 0.72);
+          const shaft = new THREE.Mesh(shaftGeo, mats.hazardBase);
+          shaft.position.set(sx, hz.h * 0.36 + 0.08, sz);
+          shaft.castShadow = true;
+          group.add(shaft);
+
+          const tip = new THREE.Mesh(tipGeo, mats.hazardTip);
+          tip.position.set(sx, hz.h * 0.74, sz);
+          group.add(tip);
+        }
+      }
+    } else {
+      // Gnarled 3D Jungle Thorn Briars with crimson-tipped razor thorns!
+      const rng = makeRng(Math.abs(Math.round(hz.x * 13 + hz.z * 29)) + 7);
+      const stemGeo = this._trackGeo(new THREE.TorusGeometry(hz.h * 0.58, 0.09, 6, 12, Math.PI));
+      const barbGeo = this._trackGeo(new THREE.ConeGeometry(0.075, 0.36, 5));
+
+      const archCount = Math.max(5, Math.round(hz.w * 1.6));
+      for (let i = 0; i < archCount; i++) {
+        const ax = -hz.w * 0.44 + (i / Math.max(1, archCount - 1)) * (hz.w * 0.88);
+        const az = (rng() - 0.5) * hz.d * 0.68;
+        const arch = new THREE.Mesh(stemGeo, mats.hazardBase);
+        arch.position.set(ax, 0.05, az);
+        arch.rotation.y = (rng() - 0.5) * 1.4;
+        arch.scale.set(0.85 + rng() * 0.4, 0.9 + rng() * 0.35, 1);
+        group.add(arch);
+
+        // Wicked crimson-tipped thorns cresting each briar arch
+        for (let t = 0; t < 3; t++) {
+          const barb = new THREE.Mesh(barbGeo, mats.hazardTip);
+          barb.position.set(ax + (t - 1) * 0.24, hz.h * (0.58 + rng() * 0.32), az + (rng() - 0.5) * 0.35);
+          barb.rotation.set((rng() - 0.5) * 0.8, 0, (rng() - 0.5) * 0.8);
+          group.add(barb);
+        }
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4F. Ornate Carved 3D Stone Fire Braziers + Flickering Multi-Tongue Flame
+   * ------------------------------------------------------------------------ */
+  _buildBrazier(br, pal, mats) {
+    const group = new THREE.Group();
+    group.position.set(br.x, br.y, br.z);
+    this.levelGroup.add(group);
+
+    // Carved Mayan stone pedestal + flared bowl
+    const ped = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.28, 0.42, 0.85, 8)), mats.stone);
+    ped.position.y = 0.425;
+    ped.castShadow = true;
+    group.add(ped);
+
+    const bowl = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.56, 0.30, 0.38, 8)), mats.stoneDark);
+    bowl.position.y = 1.02;
+    bowl.castShadow = true;
+    group.add(bowl);
+
+    const rim = new THREE.Mesh(this._trackGeo(new THREE.TorusGeometry(0.54, 0.06, 6, 12)), mats.stoneTrim);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.y = 1.21;
+    group.add(rim);
+
+    // Multi-tongue animated 3D flame meshes
+    const fireCoreMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.fireCore,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const fireOuterMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.fireOuter,
+      transparent: true,
+      opacity: 0.84,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+
+    const coreGeo = this._trackGeo(new THREE.ConeGeometry(0.22, 0.78, 6));
+    const tongueGeo = this._trackGeo(new THREE.ConeGeometry(0.18, 0.98, 5));
+
+    const coreFlame = new THREE.Mesh(coreGeo, fireCoreMat);
+    coreFlame.position.y = 1.52;
+    group.add(coreFlame);
+
+    const tongues = [];
+    for (let t = 0; t < 3; t++) {
+      const ang = (t / 3) * Math.PI * 2;
+      const tongue = new THREE.Mesh(tongueGeo, fireOuterMat);
+      tongue.position.set(Math.cos(ang) * 0.14, 1.62, Math.sin(ang) * 0.14);
+      tongue.rotation.z = Math.cos(ang) * 0.18;
+      tongue.rotation.x = Math.sin(ang) * 0.18;
+      group.add(tongue);
+      tongues.push(tongue);
+    }
+
+    // Warm additive fire glow halo
+    const haloMat = this._trackMat(new THREE.SpriteMaterial({
+      map: this._haloTex,
+      color: pal.fireOuter,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.y = 1.75;
+    halo.scale.set(3.2, 3.2, 1);
+    group.add(halo);
+
+    // 4 tiny rising ember sparks per brazier
+    const embers = [];
+    const emberGeo = this._trackGeo(new THREE.OctahedronGeometry(0.045, 0));
+    for (let e = 0; e < 4; e++) {
+      const em = new THREE.Mesh(emberGeo, fireCoreMat);
+      group.add(em);
+      embers.push({ mesh: em, phase: e * 1.57 + Math.abs(br.z) * 0.1 });
+    }
+
+    this._animatedBraziers.push({
+      pos: new THREE.Vector3(br.x, br.y + 1.85, br.z),
+      coreFlame,
+      tongues,
+      halo,
+      haloMat,
+      embers,
+      phase: Math.abs(br.x * 3.1 + br.z * 0.7)
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4G. Cascading 3D Animated Waterfalls + Mayan Stone Aqueduct Sluice + Mist
+   * ------------------------------------------------------------------------ */
+  _buildWaterfall(wf, pal, mats) {
+    const group = new THREE.Group();
+    group.position.set(wf.x, wf.y, wf.z);
+    // Orient waterfall inward toward the temple canyon
+    if (wf.side === 'left') group.rotation.y = Math.PI * 0.5;
+    else if (wf.side === 'right') group.rotation.y = -Math.PI * 0.5;
+    this.levelGroup.add(group);
+
+    // Carved mossy Mayan aqueduct sluice framing the top spillway
+    const sluiceBed = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(wf.w + 2.4, 2.0, 5.5)),
+      mats.stone
+    );
+    sluiceBed.position.set(0, -0.7, -2.5);
+    group.add(sluiceBed);
+
+    const wallGeo = this._trackGeo(new THREE.BoxGeometry(1.4, 3.4, 5.8));
+    for (const sx of [-(wf.w * 0.5 + 0.8), wf.w * 0.5 + 0.8]) {
+      const sideWall = new THREE.Mesh(wallGeo, mats.stone);
+      sideWall.position.set(sx, 0.7, -2.4);
+      group.add(sideWall);
+
+      const cap = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.6, 0.45, 6.0)), mats.moss);
+      cap.position.set(sx, 2.55, -2.4);
+      group.add(cap);
+    }
+
+    // Curved cascading 3D water sheet (arcs gracefully forward off the sluice lip!)
+    const sheetGeo = this._trackGeo(new THREE.PlaneGeometry(wf.w, wf.h, 4, 16));
+    const pos = sheetGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i); // +h/2 (top) to -h/2 (bottom)
+      const t = (wf.h * 0.5 - y) / wf.h; // 0 at top -> 1 at bottom
+      const curveZ = Math.sqrt(Math.max(0, t)) * 2.4;
+      pos.setZ(i, curveZ);
+    }
+    sheetGeo.computeVertexNormals();
+
+    const sheet = new THREE.Mesh(sheetGeo, mats.water);
+    sheet.position.set(0, -wf.h * 0.5 + 0.2, 0.25);
+    sheet.renderOrder = 4;
+    group.add(sheet);
+
+    const glowSheet = new THREE.Mesh(sheetGeo, mats.waterGlow);
+    glowSheet.position.set(0, -wf.h * 0.5 + 0.2, 0.42);
+    glowSheet.renderOrder = 5;
+    group.add(glowSheet);
+
+    // Billowing foamy 3D mist clouds at the waterfall base!
+    const mistSprites = [];
+    const mistMat = this._trackMat(new THREE.SpriteMaterial({
+      map: this._haloTex,
+      color: pal.waterFoam,
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    for (let m = 0; m < 6; m++) {
+      const sp = new THREE.Sprite(mistMat);
+      const mx = (m / 5 - 0.5) * wf.w * 1.15;
+      const my = -wf.h + 2.2 + (m % 2) * 1.6;
+      const mz = 2.6 + (m % 3) * 0.6;
+      sp.position.set(mx, my, mz);
+      const baseScale = 5.4 + (m % 3) * 1.8;
+      sp.scale.set(baseScale, baseScale * 0.72, 1);
+      group.add(sp);
+      mistSprites.push({ sprite: sp, baseY: my, baseScale, phase: m * 1.15 });
+    }
+
+    this._animatedWaterfalls.push({ mistSprites, mistMat });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4H. Levitating 3D Golden Animus Eagle Feathers & Crests + Diamond Reticle
+   * ------------------------------------------------------------------------ */
+  _buildRelic(rel, pal, mats) {
+    const group = new THREE.Group();
+    group.position.set(rel.x, rel.y, rel.z);
+    this.levelGroup.add(group);
+
+    const inner = new THREE.Group();
+    group.add(inner);
+
+    if (rel.kind === 'crest') {
+      // Sculpted 3D Golden Assassin Crest Insignia (chevron + central diamond)
+      const legGeo = this._trackGeo(new THREE.BoxGeometry(0.11, 0.74, 0.08));
+      const leftLeg = new THREE.Mesh(legGeo, mats.relicGold);
+      leftLeg.position.set(-0.18, 0.02, 0);
+      leftLeg.rotation.z = -0.38;
+      inner.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(legGeo, mats.relicGold);
+      rightLeg.position.set(0.18, 0.02, 0);
+      rightLeg.rotation.z = 0.38;
+      inner.add(rightLeg);
+
+      const gem = new THREE.Mesh(this._trackGeo(new THREE.OctahedronGeometry(0.16, 0)), mats.relicGold);
+      gem.position.y = -0.14;
+      inner.add(gem);
+    } else {
+      // Sculpted 3D Golden Animus Eagle Feather (curved quill + faceted golden vane)
+      const quill = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.025, 0.015, 0.92, 5)), mats.relicGold);
+      quill.rotation.z = 0.22;
+      inner.add(quill);
+
+      const vaneGeo = this._trackGeo(new THREE.OctahedronGeometry(0.24, 0));
+      vaneGeo.scale(0.65, 1.85, 0.22);
+      const vane = new THREE.Mesh(vaneGeo, mats.relicGold);
+      vane.position.set(-0.04, 0.12, 0);
+      vane.rotation.z = 0.22;
+      inner.add(vane);
+    }
+
+    // Subtle rotating geometric Animus diamond reticle framing the relic
+    const reticle = new THREE.Mesh(
+      this._trackGeo(new THREE.RingGeometry(0.50, 0.56, 4)),
+      mats.relicReticle
+    );
+    group.add(reticle);
+
+    const glowMat = this._trackMat(new THREE.SpriteMaterial({
+      map: this._haloTex,
+      color: pal.relicGlow,
+      transparent: true,
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    const glow = new THREE.Sprite(glowMat);
+    glow.scale.set(2.0, 2.0, 1);
+    group.add(glow);
+
+    this._animatedRelics.push({
+      relic: rel,
+      group,
+      inner,
+      reticle,
+      glow,
+      baseY: rel.y,
+      phase: Math.abs(rel.z * 0.21 + rel.x)
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4I. Ancient 3D Animus Sync Obelisks (Checkpoints)
+   * ------------------------------------------------------------------------ */
+  _buildCheckpoint(cp, pal, mats) {
+    const group = new THREE.Group();
+    group.position.set(cp.x, cp.y, cp.z);
+    this.levelGroup.add(group);
+
+    // Offset slightly to side of causeway so it frames the path without obstructing the runner
+    const offsetX = 2.8;
+    const obGroup = new THREE.Group();
+    obGroup.position.set(offsetX, 0, 0);
+    group.add(obGroup);
+
+    const base = new THREE.Mesh(this._trackGeo(new THREE.BoxGeometry(1.15, 0.45, 1.15)), mats.stone);
+    base.position.y = 0.225;
+    obGroup.add(base);
+
+    const shaft = new THREE.Mesh(this._trackGeo(new THREE.CylinderGeometry(0.26, 0.44, 3.1, 4)), mats.stone);
+    shaft.rotation.y = Math.PI * 0.25;
+    shaft.position.y = 2.0;
+    shaft.castShadow = true;
+    obGroup.add(shaft);
+
+    const crystalMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: pal.animusGold,
+      roughness: 0.2,
+      metalness: 0.75,
+      emissive: new THREE.Color(pal.animusGold),
+      emissiveIntensity: 0.35
+    }));
+    const crystal = new THREE.Mesh(this._trackGeo(new THREE.OctahedronGeometry(0.32, 0)), crystalMat);
+    crystal.position.y = 4.15;
+    obGroup.add(crystal);
+
+    const ringMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.animusCyan,
+      transparent: true,
+      opacity: 0.25,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const ring = new THREE.Mesh(this._trackGeo(new THREE.RingGeometry(0.62, 0.74, 6)), ringMat);
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = 0.14;
+    obGroup.add(ring);
+
+    this._animatedCheckpoints.push({
+      checkpoint: cp,
+      crystal,
+      crystalMat,
+      ring,
+      ringMat,
+      activated: false
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 4J. Iconic Viewpoint Eagle Perch Beam + Golden Sync Beacon + Hay Bed
+   * ------------------------------------------------------------------------ */
+  _buildViewpoint(vp, pal, mats) {
+    const vpGroup = new THREE.Group();
+    vpGroup.name = 'ViewpointAndHayBed';
+    this.levelGroup.add(vpGroup);
+
+    // 1. Jutting 3D Wooden Eagle Perch Beam extending from vp.z -> vp.perchZ
+    const beamLen = Math.max(2.6, Math.abs(vp.z - vp.perchZ) + 1.2);
+    const beamCenterZ = (vp.z + vp.perchZ) * 0.5 + 0.3;
+
+    const perch = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(0.62, 0.32, beamLen)),
+      mats.beamWood
+    );
+    perch.position.set(vp.x, vp.y - 0.14, beamCenterZ);
+    perch.castShadow = true;
+    perch.receiveShadow = true;
+    vpGroup.add(perch);
+
+    // Angled underside timber support strut braced against the tower wall
+    const brace = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(0.34, 0.30, beamLen * 0.85)),
+      mats.wood
+    );
+    brace.position.set(vp.x, vp.y - 1.15, beamCenterZ + 0.55);
+    brace.rotation.x = 0.58;
+    vpGroup.add(brace);
+
+    // Iconic Assassin white cloth wrap & fluttering tip pennant on the Eagle Perch!
+    const wrap = new THREE.Mesh(
+      this._trackGeo(new THREE.BoxGeometry(0.68, 0.36, 1.1)),
+      mats.ledgeGlow
+    );
+    wrap.position.set(vp.x, vp.y - 0.13, vp.perchZ + 0.72);
+    vpGroup.add(wrap);
+
+    const pennantGeo = this._trackGeo(new THREE.PlaneGeometry(0.68, 1.85, 1, 5));
+    const pennant = new THREE.Mesh(pennantGeo, mats.bannerWhite);
+    pennant.position.set(vp.x, vp.y - 1.08, vp.perchZ + 0.25);
+    vpGroup.add(pennant);
+    this._registerAnimatedCloth(pennant, 3.14, 0.26);
+
+    // Shimmering Golden-Cyan Sync Beacon above the perch tip!
+    const beaconBeamMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.animusGold,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const beaconBeam = new THREE.Mesh(
+      this._trackGeo(new THREE.CylinderGeometry(0.16, 0.75, 16, 8, 1, true)),
+      beaconBeamMat
+    );
+    beaconBeam.position.set(vp.x, vp.y + 8.0, vp.perchZ);
+    vpGroup.add(beaconBeam);
+
+    const beaconRingMat = this._trackMat(new THREE.MeshBasicMaterial({
+      color: pal.relicGlow,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const beaconRing = new THREE.Mesh(
+      this._trackGeo(new THREE.RingGeometry(0.75, 0.92, 6)),
+      beaconRingMat
+    );
+    beaconRing.rotation.x = -Math.PI * 0.5;
+    beaconRing.position.set(vp.x, vp.y + 0.12, vp.perchZ);
+    vpGroup.add(beaconRing);
+
+    // 2. Lush 3D Crimson-Petal & Golden-Leaf Hay Bed directly below!
+    const hayGroup = new THREE.Group();
+    hayGroup.position.set(vp.hayX, vp.hayY, vp.hayZ);
+    vpGroup.add(hayGroup);
+
+    const hw = vp.hayW || 5.2;
+    const hd = vp.hayD || 5.6;
+
+    // Weathered timber corral perimeter walls
+    const wallH = 0.72;
+    const wallSideGeo = this._trackGeo(new THREE.BoxGeometry(0.28, wallH, hd));
+    const wallEndGeo = this._trackGeo(new THREE.BoxGeometry(hw, wallH, 0.28));
+    for (const sx of [-hw * 0.5, hw * 0.5]) {
+      const m = new THREE.Mesh(wallSideGeo, mats.wood);
+      m.position.set(sx, wallH * 0.5, 0);
+      m.castShadow = true;
+      hayGroup.add(m);
+    }
+    for (const sz of [-hd * 0.5, hd * 0.5]) {
+      const m = new THREE.Mesh(wallEndGeo, mats.wood);
+      m.position.set(0, wallH * 0.5, sz);
+      m.castShadow = true;
+      hayGroup.add(m);
+    }
+
+    // Softly mounded golden hay & straw cushion
+    const moundGeo = this._trackGeo(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52));
+    const mound = new THREE.Mesh(moundGeo, mats.hayStraw);
+    mound.scale.set(hw * 0.52, 1.15, hd * 0.52);
+    mound.position.y = 0.12;
+    mound.receiveShadow = true;
+    hayGroup.add(mound);
+
+    // Scattered lush crimson petals & golden leaf tufts across the hay bed!
+    const petalRng = makeRng(8842);
+    const petalGeo = this._trackGeo(new THREE.PlaneGeometry(0.32, 0.24));
+    for (let p = 0; p < 46; p++) {
+      const a = petalRng() * Math.PI * 2;
+      const rad = Math.sqrt(petalRng()) * 0.42;
+      const px = Math.cos(a) * hw * rad;
+      const pz = Math.sin(a) * hd * rad;
+      const normDist = Math.min(1, Math.hypot(px / (hw * 0.52), pz / (hd * 0.52)));
+      const py = 0.16 + Math.cos(normDist * Math.PI * 0.48) * 1.14;
+      const petal = new THREE.Mesh(petalGeo, p % 3 === 0 ? mats.hayStraw : mats.crimsonPetal);
+      petal.position.set(px, py, pz);
+      petal.rotation.set(-Math.PI * 0.42 + (petalRng() - 0.5) * 0.4, petalRng() * 6.28, (petalRng() - 0.5) * 0.4);
+      hayGroup.add(petal);
+    }
+
+    // Corner Assassin crimson/white cloth flags marking the Leap of Faith landing target
+    const postGeo = this._trackGeo(new THREE.CylinderGeometry(0.06, 0.08, 1.55, 5));
+    for (const sx of [-hw * 0.5, hw * 0.5]) {
+      for (const sz of [-hd * 0.5, hd * 0.5]) {
+        const post = new THREE.Mesh(postGeo, mats.wood);
+        post.position.set(sx, 0.78, sz);
+        hayGroup.add(post);
+      }
+    }
+
+    this._viewpointVisual = {
+      vp,
+      beaconBeam,
+      beaconBeamMat,
+      beaconRing,
+      beaconRingMat
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+   * 5. Animated Soaring 3D Golden Eagle Circling Above the Viewpoint!
+   * ------------------------------------------------------------------------ */
+  _buildSoaringEagle(vp) {
+    const eagleGroup = new THREE.Group();
+    eagleGroup.name = 'SoaringGoldenEagle';
+    this.levelGroup.add(eagleGroup);
+
+    const bodyMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: 0x6b4222,
+      roughness: 0.72,
+      metalness: 0.12
+    }));
+    const goldMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: 0xe6b85c,
+      roughness: 0.45,
+      metalness: 0.35,
+      emissive: new THREE.Color(0x52360c),
+      emissiveIntensity: 0.25
+    }));
+    const whiteMat = this._trackMat(new THREE.MeshStandardMaterial({
+      color: 0xf7f0df,
+      roughness: 0.65
+    }));
+
+    // Streamlined eagle body + white-gold head + fanned tail
+    const body = new THREE.Mesh(this._trackGeo(new THREE.ConeGeometry(0.24, 1.25, 7)), bodyMat);
+    body.rotation.x = Math.PI * 0.5;
+    eagleGroup.add(body);
+
+    const head = new THREE.Mesh(this._trackGeo(new THREE.SphereGeometry(0.18, 7, 6)), whiteMat);
+    head.position.set(0, 0.05, -0.62);
+    eagleGroup.add(head);
+
+    const beak = new THREE.Mesh(this._trackGeo(new THREE.ConeGeometry(0.06, 0.24, 5)), goldMat);
+    beak.rotation.x = -Math.PI * 0.5;
+    beak.position.set(0, 0.02, -0.82);
+    eagleGroup.add(beak);
+
+    const tail = new THREE.Mesh(this._trackGeo(new THREE.PlaneGeometry(0.62, 0.65)), whiteMat);
+    tail.rotation.x = -Math.PI * 0.48;
+    tail.position.set(0, 0.02, 0.78);
+    eagleGroup.add(tail);
+
+    // Swept majestic eagle wings with primary tips
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0.28);
+    wingShape.quadraticCurveTo(0.85, 0.42, 1.95, 0.14);
+    wingShape.quadraticCurveTo(1.55, -0.34, 0.62, -0.32);
+    wingShape.lineTo(0, -0.22);
+    wingShape.closePath();
+
+    const wingGeoR = this._trackGeo(new THREE.ShapeGeometry(wingShape, 5));
+    wingGeoR.rotateX(-Math.PI * 0.5);
+    const wingGeoL = this._trackGeo(wingGeoR.clone());
+    wingGeoL.scale(-1, 1, 1);
+
+    const wingL = new THREE.Group();
+    wingL.position.set(-0.12, 0.06, -0.05);
+    wingL.add(new THREE.Mesh(wingGeoL, bodyMat));
+    eagleGroup.add(wingL);
+
+    const wingR = new THREE.Group();
+    wingR.position.set(0.12, 0.06, -0.05);
+    wingR.add(new THREE.Mesh(wingGeoR, bodyMat));
+    eagleGroup.add(wingR);
+
+    eagleGroup.scale.setScalar(1.35);
+
+    this._eagle = {
+      group: eagleGroup,
+      wingL,
+      wingR,
+      centerX: safeNum(vp.x, 0),
+      centerY: safeNum(vp.y, 11) + 12.5,
+      centerZ: safeNum(vp.perchZ != null ? vp.perchZ : vp.z, -195),
+      radius: 17.0
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+   * Per-Frame Update: Animations, Dynamic Shadow Tracking & Real-Time Eagle Vision
+   * ------------------------------------------------------------------------ */
+  update(dt, time, player, camera, eagleVision = 0) {
+    const safeDt = Math.min(0.05, Math.max(0, safeNum(dt, 1 / 60)));
+    const t = Number.isFinite(time) ? time : (this.time + safeDt);
+    this.time = t;
+    const ev = Math.max(0, Math.min(1, safeNum(eagleVision, 0)));
+
+    const px = player ? safeNum(player.x, 0) : 0;
+    const py = player ? safeNum(player.y, 0) : 0;
+    const pz = player ? safeNum(player.z, 0) : 0;
+
+    // 1. Keep Sky Dome & Sun Disc centered smoothly around camera
+    if (camera && camera.position) {
+      this.sky.mesh.position.copy(camera.position);
+      this.sunGroup.position.copy(camera.position).addScaledVector(this._sunDir, 285);
+      this.sunGroup.lookAt(camera.position);
+    }
+
+    // 2. Smoothly follow player with Sun Shadow Camera (texel-snapped to eliminate shimmer!)
+    const targetX = Math.round(px * 2) * 0.5;
+    const targetY = Math.round(py * 2) * 0.5;
+    const targetZ = Math.round((pz - 8) * 2) * 0.5;
+    this.sunLight.target.position.set(targetX, targetY, targetZ);
+    this.sunLight.position.set(
+      targetX + this._sunDir.x * 58,
+      targetY + this._sunDir.y * 58,
+      targetZ + this._sunDir.z * 58
+    );
+    this.sunLight.target.updateMatrixWorld();
+
+    // 3. Real-Time 3D Eagle Vision Sky / Fog / Lighting / Semantic Emissives Interpolation!
+    const pal = this.palette;
+    const evp = this.evPalette;
+
+    const lerpColor = (target, hexA, hexB) => {
+      _cA.set(hexA);
+      _cB.set(hexB);
+      target.copy(_cA).lerp(_cB, ev);
+    };
+
+    lerpColor(this.sky.uniforms.uTop.value, pal.skyTop, evp.skyTop);
+    lerpColor(this.sky.uniforms.uMid.value, pal.skyMid, evp.skyMid);
+    lerpColor(this.sky.uniforms.uHorizon.value, pal.skyHorizon, evp.skyHorizon);
+    lerpColor(this.sky.uniforms.uBottom.value, pal.skyBottom, evp.skyBottom);
+    lerpColor(this.sky.uniforms.uSunColor.value, pal.sunHalo, evp.sunHalo);
+    this.sky.uniforms.uEagleVision.value = ev;
+    this.sky.uniforms.uTime.value = t;
+
+    lerpColor(this.fog.color, pal.fogColor, evp.fogColor);
+    this.fog.density = pal.fogDensity + (evp.fogDensity - pal.fogDensity) * ev;
+
+    lerpColor(this.hemiLight.color, pal.hemiSky, evp.hemiSky);
+    lerpColor(this.hemiLight.groundColor, pal.hemiGround, evp.hemiGround);
+    this.hemiLight.intensity = pal.hemiIntensity + (evp.hemiIntensity - pal.hemiIntensity) * ev;
+
+    lerpColor(this.sunLight.color, pal.sunColor, evp.sunColor);
+    this.sunLight.intensity = pal.sunIntensity + (evp.sunIntensity - pal.sunIntensity) * ev;
+
+    lerpColor(this.fillLight.color, pal.fillColor, evp.fillColor);
+    this.fillLight.intensity = pal.fillIntensity + (evp.fillIntensity - pal.fillIntensity) * ev;
+
+    lerpColor(this._sunHaloMat.color, pal.sunHalo, evp.sunHalo);
+    lerpColor(this._sunCoreMat.color, '#fff8dc', '#a8f6ff');
+
+    // God-ray shimmer & color tint
+    _cA.set(pal.rayColor);
+    _cB.set(evp.rayColor);
+    _cOut.copy(_cA).lerp(_cB, ev);
+    for (let i = 0; i < this._godRayMats.length; i++) {
+      const m = this._godRayMats[i];
+      m.uniforms.uColor.value.copy(_cOut);
+      m.uniforms.uTime.value = t + i * 0.9;
+    }
+
+    // Semantic Material Emissives in Eagle Vision:
+    const mats = this._materials;
+    if (mats.stone) {
+      // Desaturate/cool normal stone & foliage into nocturnal indigo during Eagle Vision
+      _cA.set('#ffffff').lerp(_cB.set('#355285'), ev);
+      mats.stone.color.copy(_cA);
+      mats.moss.color.copy(_cA);
+      mats.wood.color.copy(_cA);
+
+      lerpColor(mats.canopyTop.color, pal.canopyTop, evp.canopyTop);
+      lerpColor(mats.canopyMid.color, pal.canopyMid, evp.canopyMid);
+      lerpColor(mats.canopyDark.color, pal.canopyDark, evp.canopyDark);
+      lerpColor(mats.distantMountain.color, pal.distantMountain, evp.distantMountain);
+      lerpColor(mats.midRuin.color, pal.midRuin, evp.midRuin);
+
+      // Vaults -> BLAZE RADIANT MOLTEN GOLD (#ffd54f)
+      const pulse = 0.85 + 0.15 * Math.sin(t * 5.2);
+      mats.vaultStone.emissive.set(evp.vaultHighlight);
+      mats.vaultStone.emissiveIntensity = ev * 0.95 * pulse;
+      mats.vaultWood.emissive.set(evp.vaultHighlight);
+      mats.vaultWood.emissiveIntensity = ev * 0.95 * pulse;
+      mats.vaultCloth.emissive.set(evp.vaultHighlight);
+      mats.vaultCloth.emissiveIntensity = ev * 1.1 * pulse;
+
+      // Ledges, Beams, Climbable Walls -> ELECTRIC ANIMUS CYAN (#38f6ff)
+      mats.ledgeGlow.emissive.set(evp.ledgeHighlight);
+      mats.ledgeGlow.emissiveIntensity = 0.08 + ev * 1.15;
+      mats.beamWood.emissive.set(evp.ledgeHighlight);
+      mats.beamWood.emissiveIntensity = ev * 0.72;
+      mats.wallStone.emissive.set(evp.ledgeHighlight);
+      mats.wallStone.emissiveIntensity = ev * 0.42;
+
+      // Hazards -> PULSE VIVID CRIMSON (#ff3355)
+      const hazPulse = 0.78 + 0.35 * Math.sin(t * 7.5);
+      mats.hazardBase.emissive.set(evp.hazardPrimary);
+      mats.hazardBase.emissiveIntensity = 0.15 + ev * 0.85 * hazPulse;
+      mats.hazardTip.emissive.set(evp.hazardTip);
+      mats.hazardTip.emissiveIntensity = 0.32 + ev * 1.25 * hazPulse;
+
+      // Relics & Hay Bed -> BLINDING WHITE-GOLD (#fff7cc)
+      mats.relicGold.emissive.set(ev > 0.25 ? evp.relicGlow : pal.relicGlow);
+      mats.relicGold.emissiveIntensity = 0.65 + ev * 1.15;
+      mats.hayStraw.emissive.set(evp.relicGlow);
+      mats.hayStraw.emissiveIntensity = ev * 0.85;
+    }
+
+    // Expanding translucent 3D Animus wireframe pulse grid/ring around player during Eagle Vision
+    if (ev > 0.03) {
+      this._evPulseGroup.visible = true;
+      this._evPulseGroup.position.set(px, py + 0.12, pz);
+      const cycle = (t * 0.55) % 1.0;
+      const ringScale = 1.0 + cycle * 26.0;
+      this._evPulseRing.scale.setScalar(ringScale);
+      this._evPulseRingMat.opacity = (1 - cycle) * 0.52 * ev;
+      this._evPulseGrid.rotation.y = t * 0.14;
+      this._evPulseGrid.material.opacity = (0.18 + 0.08 * Math.sin(t * 3.0)) * ev;
+    } else {
+      this._evPulseGroup.visible = false;
+    }
+
+    // 4. Scroll Animated Waterfall UV Offsets & Billow Mist
+    if (this._waterTex) {
+      this._waterTex.offset.y = (this._waterTex.offset.y + safeDt * 1.45) % 1;
+    }
+    for (let i = 0; i < this._animatedWaterfalls.length; i++) {
+      const wf = this._animatedWaterfalls[i];
+      for (let m = 0; m < wf.mistSprites.length; m++) {
+        const ms = wf.mistSprites[m];
+        const wave = Math.sin(t * 2.1 + ms.phase);
+        ms.sprite.position.y = ms.baseY + wave * 0.65;
+        const sc = ms.baseScale * (0.92 + 0.14 * Math.cos(t * 1.7 + ms.phase));
+        ms.sprite.scale.set(sc, sc * 0.72, 1);
+      }
+    }
+
+    // 5. Gently Sway Hanging Jungle Vines & Flutter Assassin Cloth Banners
+    for (let i = 0; i < this._animatedVines.length; i++) {
+      const v = this._animatedVines[i];
+      v.mesh.rotation.z = Math.sin(t * v.speed + v.phase) * v.amp;
+      v.mesh.rotation.x = Math.cos(t * v.speed * 0.75 + v.phase) * v.amp * 0.65;
+    }
+
+    for (let i = 0; i < this._animatedBanners.length; i++) {
+      const b = this._animatedBanners[i];
+      const posAttr = b.mesh.geometry.attributes.position;
+      const arr = posAttr.array;
+      const base = b.base;
+      const count = posAttr.count;
+      // Find top Y of plane (first vertex Y) so the top bar stays pinned while bottom flutters!
+      const topY = base[1];
+      const botY = base[(count - 1) * 3 + 1];
+      const spanY = Math.max(0.1, topY - botY);
+      for (let k = 0; k < count; k++) {
+        const bx = base[k * 3 + 0];
+        const by = base[k * 3 + 1];
+        const bz = base[k * 3 + 2];
+        const hang = Math.max(0, Math.min(1, (topY - by) / spanY));
+        const wave = Math.sin(t * 3.8 + b.phase - hang * 4.4 + bx * 1.6) * b.amp * hang;
+        arr[k * 3 + 2] = bz + wave;
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    // 6. Flickering Braziers + Dynamic Closest PointLights
+    let nearest = [];
+    for (let i = 0; i < this._animatedBraziers.length; i++) {
+      const br = this._animatedBraziers[i];
+      const flick = 0.86 + 0.20 * Math.sin(t * 14.3 + br.phase) + 0.10 * Math.cos(t * 23.1 + br.phase * 1.7);
+      br.coreFlame.scale.set(0.92 + 0.12 * Math.sin(t * 17 + br.phase), flick, 0.92 + 0.12 * Math.cos(t * 15 + br.phase));
+      for (let k = 0; k < br.tongues.length; k++) {
+        const tg = br.tongues[k];
+        const f2 = 0.8 + 0.28 * Math.sin(t * (12 + k * 3.1) + br.phase + k * 2.0);
+        tg.scale.set(0.9, f2, 0.9);
+      }
+      br.halo.scale.setScalar(2.9 + flick * 0.65);
+
+      for (let e = 0; e < br.embers.length; e++) {
+        const em = br.embers[e];
+        const cyc = (t * 0.85 + em.phase) % 1.0;
+        em.mesh.position.set(
+          Math.sin(cyc * 7.5 + em.phase) * 0.26,
+          1.35 + cyc * 1.9,
+          Math.cos(cyc * 6.3 + em.phase) * 0.26
+        );
+        em.mesh.scale.setScalar(Math.max(0.05, 1.0 - cyc));
+      }
+
+      const dx = br.pos.x - px;
+      const dy = br.pos.y - py;
+      const dz = br.pos.z - pz;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < 625) {
+        nearest.push({ br, dSq, flick });
+      }
+    }
+    nearest.sort((a, b) => a.dSq - b.dSq);
+    const brazierBoost = this.currentTheme === 'sanctum' ? 2.8 : 1.65;
+    for (let i = 0; i < this._brazierLights.length; i++) {
+      const pl = this._brazierLights[i];
+      if (i < nearest.length) {
+        const item = nearest[i];
+        pl.position.copy(item.br.pos);
+        pl.intensity = brazierBoost * item.flick * (1 - ev * 0.6);
+        pl.color.set(ev > 0.5 ? '#35d2ff' : '#ff862e');
+      } else {
+        pl.intensity = 0;
+      }
+    }
+
+    // 7. Vault Near-Highlight Pulsing Golden Aura (`player.nearVault === vault` or proximity!)
+    const activeNearVault = player ? (player.nearVault || null) : null;
+    for (let i = 0; i < this._vaultEntries.length; i++) {
+      const ve = this._vaultEntries[i];
+      const v = ve.vault;
+      let isNear = activeNearVault === v;
+      if (!isNear && player && !activeNearVault) {
+        // Fallback proximity match in case nearVault sits on engine state instead of player
+        const dx = Math.abs(v.x - px);
+        const dy = Math.abs(v.y - py);
+        const dz = pz - v.z; // player approaches toward -Z
+        if (dx < v.w * 0.5 + 1.0 && dy < 1.8 && dz > -1.0 && dz < 3.4) {
+          isNear = true;
+        }
+      }
+      const target = isNear ? 1.0 : (ev > 0.15 ? ev * 0.72 : 0.0);
+      ve.intensity += (target - ve.intensity) * Math.min(1, safeDt * 12);
+      if (ve.intensity > 0.02) {
+        const pulse = 0.72 + 0.28 * Math.sin(t * 7.2);
+        ve.auraGroup.visible = true;
+        ve.auraLineMat.opacity = Math.min(1, ve.intensity * pulse * 0.95);
+        ve.auraShellMat.opacity = ve.intensity * pulse * 0.18;
+      } else {
+        ve.auraGroup.visible = false;
+      }
+    }
+
+    // 8. Levitating, Rotating Golden Relics (Auto-hide collected!)
+    for (let i = 0; i < this._animatedRelics.length; i++) {
+      const r = this._animatedRelics[i];
+      if (r.relic.collected) {
+        r.group.visible = false;
+        continue;
+      }
+      r.group.visible = true;
+      r.group.position.y = r.baseY + Math.sin(t * 2.8 + r.phase) * 0.24;
+      r.inner.rotation.y = t * 1.9 + r.phase;
+      r.reticle.rotation.z = -t * 1.3 + r.phase;
+      r.reticle.rotation.y = Math.sin(t * 1.1 + r.phase) * 0.55;
+      const gScale = (1.85 + 0.35 * Math.sin(t * 4.2 + r.phase)) * (1 + ev * 0.45);
+      r.glow.scale.set(gScale, gScale, 1);
+    }
+
+    // 9. Animus Sync Obelisk Checkpoints (Ignite radiant cyan-gold on activation!)
+    for (let i = 0; i < this._animatedCheckpoints.length; i++) {
+      const c = this._animatedCheckpoints[i];
+      const reached = !!c.checkpoint.reached;
+      c.crystal.rotation.y = t * (reached ? 3.2 : 1.0);
+      c.crystal.position.y = 4.15 + Math.sin(t * (reached ? 4.0 : 2.0)) * 0.18;
+      if (reached) {
+        c.crystalMat.color.set('#44f6ff');
+        c.crystalMat.emissive.set('#38f6ff');
+        c.crystalMat.emissiveIntensity = 1.25 + 0.35 * Math.sin(t * 5.0);
+        c.ringMat.opacity = 0.72 + 0.2 * Math.sin(t * 4.2);
+        c.ring.rotation.z = t * 1.4;
+      } else {
+        c.crystalMat.emissiveIntensity = 0.32 + ev * 0.75;
+        c.ringMat.opacity = 0.2 + ev * 0.45;
+      }
+    }
+
+    // 10. Viewpoint Shimmering Golden Sync Beacon
+    if (this._viewpointVisual) {
+      const vv = this._viewpointVisual;
+      const synced = !!vv.vp.synced;
+      const pulse = 0.75 + 0.25 * Math.sin(t * 3.4);
+      vv.beaconRing.rotation.z = t * (synced ? 1.8 : 0.85);
+      vv.beaconRing.scale.setScalar((synced ? 1.35 : 1.0) + 0.14 * Math.sin(t * 4.0));
+      vv.beaconRingMat.opacity = (synced ? 0.92 : 0.65) * pulse;
+      vv.beaconBeamMat.opacity = (synced ? 0.42 : 0.22) * pulse + ev * 0.22;
+      vv.beaconBeamMat.color.set(synced ? '#44f6ff' : this.palette.animusGold);
+    }
+
+    // 11. Animated Soaring 3D Golden Eagle Circling High Above the Viewpoint!
+    if (this._eagle) {
+      const eg = this._eagle;
+      const orbitSpeed = 0.34;
+      const ang = t * orbitSpeed;
+      const ex = eg.centerX + Math.cos(ang) * eg.radius;
+      const ez = eg.centerZ + Math.sin(ang) * eg.radius;
+      const ey = eg.centerY + Math.sin(t * 0.85) * 1.8;
+
+      // Velocity tangent for smooth forward yaw & banking into turn
+      const vx = -Math.sin(ang) * eg.radius * orbitSpeed;
+      const vz = Math.cos(ang) * eg.radius * orbitSpeed;
+      eg.group.position.set(ex, ey, ez);
+      eg.group.rotation.set(Math.cos(t * 0.85) * 0.08, Math.atan2(-vx, -vz), 0.36, 'YXZ');
+
+      // Majestic soaring glides punctuated by periodic strong wingbeats
+      const beatCycle = t % 5.5;
+      let wingAngle = 0.12 + Math.sin(t * 1.6) * 0.06; // graceful thermal glide
+      if (beatCycle < 1.6) {
+        wingAngle = Math.sin(beatCycle * Math.PI * 3.0) * 0.62;
+      }
+      eg.wingL.rotation.z = -wingAngle;
+      eg.wingR.rotation.z = wingAngle;
+    }
+  }
+
+  dispose() {
+    this._clearLevel();
+    this.sky.geo.dispose();
+    this.sky.mat.dispose();
+    this.scene.remove(this.sky.mesh);
+    this._sunCore.geometry.dispose();
+    this._sunCoreMat.dispose();
+    this._sunHaloMat.dispose();
+    this._haloTex.dispose();
+    this.scene.remove(this.sunGroup);
+    this._evPulseRingGeo.dispose();
+    this._evPulseRingMat.dispose();
+    this._evPulseGrid.dispose();
+    this.scene.remove(this._evPulseGroup);
+    this.scene.remove(this.hemiLight);
+    this.scene.remove(this.sunLight);
+    this.scene.remove(this.sunLight.target);
+    this.scene.remove(this.fillLight);
+    for (let i = 0; i < this._brazierLights.length; i++) {
+      this.scene.remove(this._brazierLights[i]);
+    }
+  }
+}
