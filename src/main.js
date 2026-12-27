@@ -7,6 +7,7 @@ import { VFX3D } from './vfx3d.js';
 import { Engine3D } from './engine3d.js';
 import { AudioEngine } from './audio.js';
 import { HUD } from './hud.js';
+import { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText } from './i18n.js';
 
 const MOVE_CODE_MAP = {
   Digit1: 'backflip',
@@ -90,20 +91,38 @@ function detectMobile() {
   return !!(coarse || touch || Math.min(w, h) < 760);
 }
 
+function syncDocumentTitle() {
+  if (typeof document === 'undefined') return;
+  const titleText = t('docTitle');
+  document.title = titleText;
+  if (canvas) {
+    canvas.setAttribute('aria-label', titleText);
+  }
+}
+
+function escapeHtmlBasic(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function renderWebGLFallback() {
   if (!hudRoot) return;
+  syncDocumentTitle();
   const fallback2dUrl = 'https://lemonzi.github.io/babuino-creed/';
   hudRoot.innerHTML =
     '<section class="ac-overlay ac-title-overlay" style="display:flex;background:#090d11;pointer-events:auto;">' +
       '<div class="ac-bevel ac-title-card" style="max-width:460px;">' +
         '<div class="ac-bevel-body ac-title-body" style="text-align:center;gap:14px;">' +
-          '<h1 class="ac-main-title">CREED OF THE CANOPY 3D</h1>' +
+          '<h1 class="ac-main-title">' + escapeHtmlBasic(t('title.main')) + '</h1>' +
           '<p style="color:#d6cfc2;font-size:13px;line-height:1.5;margin:0;">' +
-            'WebGL graphics are unavailable or disabled in this browser session. You can launch the ultra-fast 2D Canvas edition immediately with full 8-move parkour and zero WebGL requirements.' +
+            escapeHtmlBasic(t('webgl.unavailable')) +
           '</p>' +
           '<div class="ac-cta-row">' +
             '<a class="ac-btn-primary" href="' + fallback2dUrl + '" style="text-decoration:none;display:inline-block;">' +
-              '<span class="ac-btn-primary-inner">PLAY 2D CANOPY EDITION</span>' +
+              '<span class="ac-btn-primary-inner">' + escapeHtmlBasic(t('webgl.play2d')) + '</span>' +
             '</a>' +
           '</div>' +
         '</div>' +
@@ -268,9 +287,10 @@ function startGame(levelIdx) {
   const st = loadLevel(targetIdx, false);
   setScreen('playing', st);
   if (hud && typeof hud.showCallout === 'function' && st.level) {
+    const lvText = getLevelText(targetIdx);
     hud.showCallout(
-      st.level.name || `SEQUENCE ${targetIdx + 1}`,
-      st.level.subtitle || 'Master all 8 parkour moves & reach the Eagle Viewpoint',
+      (lvText && lvText.name) || st.level.name || `SEQUENCE ${targetIdx + 1}`,
+      (lvText && lvText.subtitle) || st.level.subtitle || t('callout.startFallbackSub'),
       'gold'
     );
   }
@@ -286,6 +306,7 @@ function handleEvent(type, payload) {
     case 'move': {
       const moveId = p.moveId || p.id || player.state;
       const moveDef = (MOVES && MOVES[moveId]) || p.move || null;
+      const mvText = getMoveText(moveId);
       const isPerfect = !!(p.perfect || p.perfectVault || player.perfectVault);
 
       if (vfx && typeof vfx.emitMoveBurst === 'function') {
@@ -298,10 +319,14 @@ function handleEvent(type, payload) {
         audio.playMove(moveId, isPerfect);
       }
       if (hud && typeof hud.showCallout === 'function') {
-        const moveName = moveDef && moveDef.name ? moveDef.name.toUpperCase() : String(moveId || 'MOVE').toUpperCase();
-        const title = isPerfect ? `${moveName} · PERFECT VAULT` : moveName;
+        const moveName = (
+          (mvText && mvText.name) ||
+          (moveDef && moveDef.name) ||
+          String(moveId || 'MOVE')
+        ).toUpperCase();
+        const title = isPerfect ? `${moveName} · ${t('callout.perfectVault')}` : moveName;
         const pts = typeof p.score === 'number' ? `+${Math.round(p.score)}` : (moveDef && moveDef.score ? `+${moveDef.score}` : '');
-        const creed = moveDef && moveDef.creedTitle ? moveDef.creedTitle : '';
+        const creed = (mvText && mvText.creedTitle) || (moveDef && moveDef.creedTitle) || '';
         const subtitle = [pts, creed].filter(Boolean).join(' · ');
         const accent = isPerfect
           ? 'gold'
@@ -356,9 +381,9 @@ function handleEvent(type, payload) {
         const collected = p.collected != null ? p.collected : (st.stats ? st.stats.relicsCollected : null);
         const total = p.total != null ? p.total : (st.stats ? st.stats.relicsTotal : null);
         const sub = (collected != null && total != null)
-          ? `Relic ${collected} / ${total} · +250 SYNC`
-          : 'Golden Eagle Feather · +250 SYNC';
-        hud.showCallout('ANIMUS FEATHER COLLECTED', sub, 'gold');
+          ? t('callout.featherSubCount', { collected, total })
+          : t('callout.featherSub');
+        hud.showCallout(t('callout.featherTitle'), sub, 'gold');
       }
       break;
     }
@@ -371,7 +396,7 @@ function handleEvent(type, payload) {
         vfx.emitSyncWave(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z));
       }
       if (hud && typeof hud.showCallout === 'function') {
-        hud.showCallout('MEMORY CHECKPOINT', 'Animus synchronization anchored', 'cyan');
+        hud.showCallout(t('callout.checkpointTitle'), t('callout.checkpointSub'), 'cyan');
       }
       break;
     }
@@ -383,8 +408,8 @@ function handleEvent(type, payload) {
       }
       if (hud && typeof hud.showCallout === 'function') {
         hud.showCallout(
-          active ? 'EAGLE VISION ACTIVE' : 'EAGLE VISION DISENGAGED',
-          active ? 'Vaults in gold · Ledges in cyan · Threats in crimson' : 'Returning to canopy spectrum',
+          active ? t('callout.eagleOnTitle') : t('callout.eagleOffTitle'),
+          active ? t('callout.eagleOnSub') : t('callout.eagleOffSub'),
           'cyan'
         );
       }
@@ -399,7 +424,7 @@ function handleEvent(type, payload) {
         vfx.emitSyncWave(new THREE.Vector3(pos.x, pos.y + 1.2, pos.z));
       }
       if (hud && typeof hud.showCallout === 'function') {
-        hud.showCallout('VIEWPOINT SYNCHRONIZED', 'Leap off the Eagle Perch into the hay bed below!', 'gold');
+        hud.showCallout(t('callout.syncTitle'), t('callout.syncSub'), 'gold');
       }
       break;
     }
@@ -416,7 +441,7 @@ function handleEvent(type, payload) {
         audio.playLeapOfFaith();
       }
       if (hud && typeof hud.showCallout === 'function') {
-        hud.showCallout('LEAP OF FAITH', 'Nothing is true · Everything is permitted', 'gold');
+        hud.showCallout(t('callout.leapTitle'), t('callout.leapSub'), 'gold');
       }
       break;
     }
@@ -442,7 +467,7 @@ function handleEvent(type, payload) {
         vfx.emitDust(new THREE.Vector3(pos.x, pos.y + 0.8, pos.z), 14);
       }
       if (hud && typeof hud.showCallout === 'function') {
-        hud.showCallout('ANIMUS DESYNCHRONIZATION', 'Restoring last memory anchor...', 'crimson');
+        hud.showCallout(t('callout.desyncTitle'), t('callout.desyncSub'), 'crimson');
       }
       break;
     }
@@ -452,9 +477,11 @@ function handleEvent(type, payload) {
         vfx.emitSyncWave(new THREE.Vector3(pos.x, pos.y + 1.0, pos.z));
       }
       if (hud && typeof hud.showCallout === 'function') {
+        const lvlIdx = typeof st.levelIndex === 'number' ? st.levelIndex : selectedLevel;
+        const lvText = getLevelText(lvlIdx);
         hud.showCallout(
-          'SEQUENCE SYNCHRONIZED',
-          (st.level && st.level.name) || 'Memory Complete',
+          t('complete.heading'),
+          (lvText && lvText.name) || (st.level && st.level.name) || t('complete.memoryComplete'),
           'gold'
         );
       }
@@ -468,8 +495,8 @@ function handleEvent(type, payload) {
       if (hud && typeof hud.showCallout === 'function') {
         const isChase = mode === 'chase';
         hud.showCallout(
-          isChase ? '3D CHASE CAMERA' : '3D SIDE DIORAMA',
-          isChase ? 'Over-the-shoulder Assassin view · Drag mouse to orbit' : 'Profile canopy framing · Press TAB to toggle',
+          isChase ? t('callout.camChaseTitle') : t('callout.camSideTitle'),
+          isChase ? t('callout.camChaseSub') : t('callout.camSideSub'),
           'cyan'
         );
       }
@@ -891,6 +918,8 @@ function init() {
     document.body.appendChild(hudRoot);
   }
 
+  syncDocumentTitle();
+  onLangChange(syncDocumentTitle);
   registerServiceWorker();
 
   viewW = Math.max(320, window.innerWidth || 1280);
@@ -900,6 +929,7 @@ function init() {
   renderer = createResilientRenderer();
   if (!renderer) {
     renderWebGLFallback();
+    onLangChange(renderWebGLFallback);
     return;
   }
 
@@ -1102,6 +1132,9 @@ function init() {
     vfx,
     hud,
     audio,
+    i18n: I18N,
+    getLang,
+    setLang,
     renderer,
     camera,
     scene,

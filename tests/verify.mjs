@@ -17,6 +17,7 @@ const DIST_HTML = path.join(ROOT, 'dist', 'babuino-creed-3d.html');
 
 const JS_FILES = [
   'config.js',
+  'i18n.js',
   'levels.js',
   'baboon3d.js',
   'sprites.js',
@@ -90,8 +91,8 @@ function assertFiniteVec3(v, label) {
 
 console.log('\n=== Creed of the Canopy 3D: Babuino — Automated Verification ===\n');
 
-// 1. Syntax check all 10 src/*.js files
-await test('All 10 src/*.js modules exist and pass node --check', () => {
+// 1. Syntax check all 11 src/*.js files
+await test('All 11 src/*.js modules exist and pass node --check', () => {
   for (const file of JS_FILES) {
     const full = path.join(SRC_DIR, file);
     assert.ok(fs.existsSync(full), `Missing file: src/${file}`);
@@ -101,6 +102,7 @@ await test('All 10 src/*.js modules exist and pass node --check', () => {
 
 // 2. Import ES Modules
 const configMod = await import('../src/config.js');
+const i18nMod = await import('../src/i18n.js');
 const levelsMod = await import('../src/levels.js');
 const engineMod = await import('../src/engine3d.js');
 const baboonMod = await import('../src/baboon3d.js');
@@ -109,6 +111,7 @@ const audioMod = await import('../src/audio.js');
 const vfxMod = await import('../src/vfx3d.js');
 
 const { CFG, MOVES, MOVE_ORDER, KEY_TO_MOVE, PALETTES } = configMod;
+const { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText } = i18nMod;
 const { LEVELS, cloneLevel, validateLevels } = levelsMod;
 const { Engine3D } = engineMod;
 const { BaboonRig3D } = baboonMod;
@@ -490,6 +493,81 @@ await test('Engine3D.setJoystick(nx, ny) drives continuous 3D movement & respect
   engine.update(1 / 60);
   assert.equal(engine.getState().player.state, 'kong');
   engine.setJoystick(0, 0);
+});
+
+// 14c. Internationalization (EN / CA / ES) completeness, zero emojis, interpolation & subscribers
+await test('i18n.js supports EN/CA/ES with full key parity, zero emojis, moves/levels & live subscribers', () => {
+  assert.ok(I18N && Array.isArray(I18N.SUPPORTED), 'I18N.SUPPORTED missing');
+  assert.deepEqual(Array.from(I18N.SUPPORTED), ['en', 'ca', 'es']);
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const enKeys = Object.keys(I18N.STRINGS.en).sort();
+  assert.ok(enKeys.length >= 60, `Expected >= 60 translation keys, got ${enKeys.length}`);
+
+  for (const lang of ['en', 'ca', 'es']) {
+    const dict = I18N.STRINGS[lang];
+    assert.deepEqual(Object.keys(dict).sort(), enKeys, `Key parity mismatch for ${lang}`);
+    for (const k of enKeys) {
+      assert.ok(typeof dict[k] === 'string' && dict[k].trim().length > 0, `Empty translation ${lang}.${k}`);
+      assert.ok(!emojiRe.test(dict[k]), `Emoji found in ${lang}.${k}: ${dict[k]}`);
+    }
+  }
+
+  const events = [];
+  const unsub = onLangChange((lang) => events.push(lang));
+
+  setLang('ca');
+  assert.equal(getLang(), 'ca');
+  assert.equal(t('title.main'), 'EL CREDO DEL DOSSEL 3D');
+  assert.equal(t('callout.leapTitle'), 'SALT DE FE');
+  assert.equal(t('callout.leapSub'), 'Res és veritat · Tot està permès');
+  assert.equal(t('title.enterAnimus'), "ENTRAR A L'ANIMUS 3D");
+  assert.equal(t('title.installApp'), 'INSTAL·LAR APP');
+  assert.equal(t('hud.movesCount', { done: 5, total: 8 }), '5/8 MOVS');
+
+  setLang('es');
+  assert.equal(getLang(), 'es');
+  assert.equal(t('title.main'), 'EL CREDO DEL DOSEL 3D');
+  assert.equal(t('callout.leapTitle'), 'SALTO DE FE');
+  assert.equal(t('callout.leapSub'), 'Nada es verdad · Todo está permitido');
+  assert.equal(t('title.enterAnimus'), 'ENTRAR EN EL ANIMUS 3D');
+  assert.equal(t('title.installApp'), 'INSTALAR APP');
+
+  setLang('en');
+  assert.equal(getLang(), 'en');
+  assert.equal(t('title.main'), 'CREED OF THE CANOPY 3D');
+  assert.equal(t('callout.leapTitle'), 'LEAP OF FAITH');
+  assert.equal(t('callout.leapSub'), 'Nothing is true · Everything is permitted');
+
+  assert.ok(events.includes('ca') && events.includes('es') && events.includes('en'), `Expected lang change notifications, got ${JSON.stringify(events)}`);
+  unsub();
+
+  // Verify all 8 moves & 3 sequences across all 3 languages (universal move names preserved)
+  const expectedShort = {
+    backflip: 'Backflip',
+    frontflip: 'Front Flip',
+    sideflip: 'Side Flip',
+    kong: 'Kong',
+    reverse: 'Reverse',
+    gainer: 'Gainer',
+    cork: 'Cork',
+    thief: 'Thief'
+  };
+  for (const lang of ['en', 'ca', 'es']) {
+    setLang(lang);
+    for (const id of ALL_8_MOVES) {
+      const m = getMoveText(id);
+      assert.equal(m.shortName, expectedShort[id], `Universal move name changed for ${lang}.${id}`);
+      assert.ok(m.creedTitle && m.description, `Missing move metadata for ${lang}.${id}`);
+      assert.ok(!emojiRe.test(m.creedTitle) && !emojiRe.test(m.description), `Emoji found in move ${lang}.${id}`);
+    }
+    for (let i = 0; i < 3; i++) {
+      const lv = getLevelText(i);
+      assert.ok(lv.name && lv.subtitle && lv.cardTitle && lv.hudLabel && lv.seqBadge, `Missing level text ${lang}[${i}]`);
+      assert.ok(!emojiRe.test(lv.name) && !emojiRe.test(lv.subtitle), `Emoji found in level ${lang}[${i}]`);
+    }
+  }
+  setLang('en');
 });
 
 // 15. Build outputs verification (if built)

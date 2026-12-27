@@ -4,6 +4,7 @@
 import { CFG, MOVE_ORDER, MOVES } from './config.js';
 import { LEVELS } from './levels.js';
 import { BaboonSprites } from './sprites.js';
+import { I18N, t, getLang, setLang, onLangChange, getMoveText, getLevelText } from './i18n.js';
 
 const DEFAULT_ORDER = [
   'backflip',
@@ -209,7 +210,38 @@ function escapeHtml(str) {
 
 function formatScore(n) {
   const val = Math.max(0, Math.round(Number(n) || 0));
-  return val.toLocaleString('en-US');
+  const lang = getLang();
+  const locale = lang === 'ca' ? 'ca-ES' : (lang === 'es' ? 'es-ES' : 'en-US');
+  try {
+    return val.toLocaleString(locale);
+  } catch (_e) {
+    return val.toLocaleString('en-US');
+  }
+}
+
+function renderLangSwitcherHtml(variant) {
+  const active = getLang();
+  const langs = I18N.SUPPORTED;
+  let btns = '';
+  for (let i = 0; i < langs.length; i++) {
+    const code = langs[i];
+    const meta = I18N.LANG_META[code];
+    const isAct = code === active;
+    btns +=
+      '<button type="button" class="ac-lang-btn' + (isAct ? ' is-active' : '') +
+      '" data-lang="' + code + '" aria-pressed="' + (isAct ? 'true' : 'false') +
+      '" title="' + escapeHtml(meta.label) + '" aria-label="' + escapeHtml(meta.label) + '">' +
+      escapeHtml(meta.short) +
+      '</button>';
+  }
+  return (
+    '<div class="ac-lang-switcher ac-lang-' + escapeHtml(variant) +
+    '" role="group" data-i18n-aria="lang.selectorAria" aria-label="' + escapeHtml(t('lang.selectorAria')) + '">' +
+      '<div class="ac-lang-switcher-inner">' +
+        btns +
+      '</div>' +
+    '</div>'
+  );
 }
 
 function hasMastered(masteredSource, moveId) {
@@ -250,6 +282,8 @@ function normalizeAccent(accent) {
 }
 
 function shortLevelCardTitle(lvl, idx) {
+  const lvText = getLevelText(idx);
+  if (lvText && lvText.cardTitle) return lvText.cardTitle;
   const roman = ROMANS[idx] || String(idx + 1);
   const themeLabel = THEME_LABELS[lvl.theme] || '';
   if (themeLabel) return roman + ' · ' + themeLabel;
@@ -301,6 +335,7 @@ export class HUD {
 
     if (this._root && typeof document !== 'undefined') {
       this._buildDOM();
+      this._unsubLang = onLangChange(() => this._applyTranslations());
       this.showScreen('title', { levelIndex: 0 });
     }
   }
@@ -324,13 +359,16 @@ export class HUD {
     for (let i = 0; i < order.length; i++) {
       const id = order[i];
       const def = getMoveDef(id);
-      const shortName = SHORT_NAMES[id] || def.name || id;
-      const keyText = escapeHtml(def.key || String(i + 1));
+      const mvText = getMoveText(id);
+      const shortName = mvText.shortName || SHORT_NAMES[id] || def.name || id;
+      const moveDesc = mvText.description || def.description || def.creedTitle || '';
+      const keyRaw = def.key || String(i + 1);
+      const keyText = escapeHtml(keyRaw);
       const altText = def.altKey ? ' / ' + escapeHtml(def.altKey) : '';
       const moveIcon = spriteSvg('getMoveIconSvg', id, fallbackMoveSvg);
 
       ribbonHtml +=
-        '<button type="button" class="ac-medallion" data-move-id="' + escapeHtml(id) + '" aria-label="' + escapeHtml(shortName) + ' (Key ' + keyText + ')">' +
+        '<button type="button" class="ac-medallion" data-move-id="' + escapeHtml(id) + '" aria-label="' + escapeHtml(t('hud.moveAria', { name: shortName, key: keyRaw })) + '">' +
           '<span class="ac-medallion-inner">' +
             '<span class="ac-medallion-key">' + keyText + '</span>' +
             '<span class="ac-medallion-pip" aria-hidden="true"></span>' +
@@ -340,7 +378,7 @@ export class HUD {
         '</button>';
 
       showcaseHtml +=
-        '<div class="ac-showcase-item">' +
+        '<div class="ac-showcase-item" data-showcase-move="' + escapeHtml(id) + '">' +
           '<span class="ac-showcase-icon">' + moveIcon + '</span>' +
           '<span class="ac-showcase-name">' + escapeHtml(shortName) + '</span>' +
           '<span class="ac-showcase-key">' + keyText + altText + '</span>' +
@@ -354,7 +392,7 @@ export class HUD {
               '<span class="ac-codex-name">' + escapeHtml(shortName) + '</span>' +
               '<span class="ac-codex-keys">[' + keyText + altText + ']</span>' +
             '</div>' +
-            '<div class="ac-codex-desc">' + escapeHtml(def.description || def.creedTitle || '') + '</div>' +
+            '<div class="ac-codex-desc">' + escapeHtml(moveDesc) + '</div>' +
           '</div>' +
         '</div>';
 
@@ -363,7 +401,7 @@ export class HUD {
           '<span class="ac-mastery-tile-icon">' + moveIcon + '</span>' +
           '<div class="ac-mastery-tile-meta">' +
             '<span class="ac-mastery-tile-name">' + escapeHtml(shortName) + '</span>' +
-            '<span class="ac-mastery-tile-state">Unperformed</span>' +
+            '<span class="ac-mastery-tile-state">' + escapeHtml(t('complete.unperformed')) + '</span>' +
           '</div>' +
         '</div>';
     }
@@ -373,20 +411,22 @@ export class HUD {
     let seqSwitchHtml = '';
     for (let s = 0; s < levels.length; s++) {
       const lv = levels[s];
-      const roman = ROMANS[s] || String(s + 1);
-      const cardTitle = shortLevelCardTitle(lv, s);
-      const themeTag = THEME_LABELS[lv.theme] || 'Sequence';
+      const lvText = getLevelText(s);
+      const cardTitle = lvText.cardTitle || shortLevelCardTitle(lv, s);
+      const themeTag = lvText.themeLabel || THEME_LABELS[lv.theme] || 'Sequence';
+      const seqBadge = lvText.seqBadge || ('SEQUENCE ' + (ROMANS[s] || String(s + 1)));
+      const seqSub = lvText.subtitle || lv.subtitle || '';
       const selectedCls = s === this._selectedLevel ? ' is-selected' : '';
 
       seqCardsHtml +=
         '<button type="button" class="ac-seq-card' + selectedCls + '" data-seq-idx="' + s + '" aria-pressed="' + (s === this._selectedLevel ? 'true' : 'false') + '">' +
           '<span class="ac-seq-card-inner">' +
             '<span class="ac-seq-head">' +
-              '<span class="ac-seq-roman">SEQUENCE ' + escapeHtml(roman) + '</span>' +
+              '<span class="ac-seq-roman">' + escapeHtml(seqBadge) + '</span>' +
               '<span class="ac-seq-tag">' + escapeHtml(themeTag) + '</span>' +
             '</span>' +
             '<span class="ac-seq-name">' + escapeHtml(cardTitle) + '</span>' +
-            '<span class="ac-seq-desc">' + escapeHtml(lv.subtitle || '') + '</span>' +
+            '<span class="ac-seq-desc">' + escapeHtml(seqSub) + '</span>' +
           '</span>' +
         '</button>';
 
@@ -402,6 +442,8 @@ export class HUD {
       syncPipsHtml += '<span class="ac-sync-pip is-filled" data-pip-idx="' + d + '" aria-hidden="true"></span>';
     }
 
+    const initLevelText = getLevelText(0);
+
     this._root.innerHTML =
       // ==================== IN-GAME HUD LAYER ====================
       '<div class="ac-hud-layer is-dimmed" data-layer="hud">' +
@@ -411,21 +453,21 @@ export class HUD {
             '<div class="ac-bevel-body ac-status-inner">' +
               '<div class="ac-status-top-row">' +
                 '<div class="ac-sync-wrap">' +
-                  '<span class="ac-sync-label">SYNC</span>' +
-                  '<div class="ac-sync-diamonds" data-ref="syncDiamonds" role="img" aria-label="Animus Sync 5 of 5">' +
+                  '<span class="ac-sync-label" data-i18n="hud.sync">' + escapeHtml(t('hud.sync')) + '</span>' +
+                  '<div class="ac-sync-diamonds" data-ref="syncDiamonds" role="img" aria-label="' + escapeHtml(t('hud.syncAria', { health: 5, maxHealth: 5 })) + '">' +
                     syncPipsHtml +
                   '</div>' +
                 '</div>' +
-                '<span class="ac-seq-label" data-ref="seqLabel">SEQ I · DAWN CANOPY</span>' +
+                '<span class="ac-seq-label" data-ref="seqLabel">' + escapeHtml(initLevelText.hudLabel) + '</span>' +
               '</div>' +
               '<div class="ac-status-bottom-row">' +
-                '<span class="ac-metric-chip" title="Golden Eagle Feathers">' +
+                '<span class="ac-metric-chip" data-i18n-title="hud.feathersTitle" title="' + escapeHtml(t('hud.feathersTitle')) + '">' +
                   '<span class="ac-chip-icon">' + featherSvg + '</span>' +
                   '<span data-ref="relicsCount">0 / 0</span>' +
                 '</span>' +
                 '<span class="ac-metric-chip ac-mastery-chip" data-ref="masteryChip">' +
                   '<span class="ac-mastery-diamond" aria-hidden="true"></span>' +
-                  '<span data-ref="masteryCount">0/8 MOVES</span>' +
+                  '<span data-ref="masteryCount">' + escapeHtml(t('hud.movesCount', { done: 0, total: order.length })) + '</span>' +
                 '</span>' +
               '</div>' +
             '</div>' +
@@ -436,32 +478,32 @@ export class HUD {
             '<div class="ac-bevel ac-score-panel">' +
               '<div class="ac-bevel-body ac-score-inner">' +
                 '<div class="ac-score-block">' +
-                  '<span class="ac-score-kicker">FLOW SCORE</span>' +
+                  '<span class="ac-score-kicker" data-i18n="hud.flowScore">' + escapeHtml(t('hud.flowScore')) + '</span>' +
                   '<span class="ac-score-val" data-ref="scoreVal">0</span>' +
                 '</div>' +
                 '<div class="ac-combo-badge" data-ref="comboBadge">' +
                   '<span class="ac-combo-mult" data-ref="comboMult">×1.0</span>' +
-                  '<span class="ac-combo-sub">SYNC</span>' +
+                  '<span class="ac-combo-sub" data-i18n="hud.sync">' + escapeHtml(t('hud.sync')) + '</span>' +
                 '</div>' +
                 '<div class="ac-combo-bar" aria-hidden="true"><div class="ac-combo-bar-fill" data-ref="comboBar"></div></div>' +
               '</div>' +
             '</div>' +
 
             '<div class="ac-tool-buttons">' +
-              '<button type="button" class="ac-tool-btn ac-cam-btn" data-action="camera" data-cam-mode="chase" title="Camera Mode: 3D Chase (TAB)" aria-label="Toggle 3D Chase / Side Camera (TAB)" aria-pressed="false">' +
+              '<button type="button" class="ac-tool-btn ac-cam-btn" data-action="camera" data-cam-mode="chase" title="' + escapeHtml(t('hud.camChaseTitle')) + '" aria-label="' + escapeHtml(t('hud.camChaseTitle')) + '" aria-pressed="false">' +
                 '<span class="ac-tool-btn-inner">' +
-                  '<span class="ac-tool-mode" data-ref="camModeTag">3D</span>' +
+                  '<span class="ac-tool-mode" data-ref="camModeTag">' + escapeHtml(t('hud.camTagChase')) + '</span>' +
                   '<span class="ac-tool-icon" data-ref="camIcon">' + camChaseSvg + '</span>' +
                   '<span class="ac-tool-key ac-tool-key-wide">TAB</span>' +
                 '</span>' +
               '</button>' +
-              '<button type="button" class="ac-tool-btn" data-action="eagle" title="Eagle Vision (E)" aria-label="Toggle Eagle Vision (E)" aria-pressed="false">' +
+              '<button type="button" class="ac-tool-btn" data-action="eagle" data-i18n-title="hud.eagleBtnTitle" data-i18n-aria="hud.eagleBtnTitle" title="' + escapeHtml(t('hud.eagleBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.eagleBtnTitle')) + '" aria-pressed="false">' +
                 '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + eagleSvg + '</span><span class="ac-tool-key">E</span></span>' +
               '</button>' +
-              '<button type="button" class="ac-tool-btn" data-action="mute" title="Toggle Audio Mute (M)" aria-label="Toggle Audio Mute (M)" aria-pressed="false">' +
+              '<button type="button" class="ac-tool-btn" data-action="mute" data-i18n-title="hud.muteBtnTitle" data-i18n-aria="hud.muteBtnTitle" title="' + escapeHtml(t('hud.muteBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.muteBtnTitle')) + '" aria-pressed="false">' +
                 '<span class="ac-tool-btn-inner"><span class="ac-tool-icon" data-ref="muteIcon">' + soundOnSvg() + '</span><span class="ac-tool-key">M</span></span>' +
               '</button>' +
-              '<button type="button" class="ac-tool-btn" data-action="pause" title="Animus Codex &amp; Pause (P)" aria-label="Open Animus Codex and Pause (P)">' +
+              '<button type="button" class="ac-tool-btn" data-action="pause" data-i18n-title="hud.pauseBtnTitle" data-i18n-aria="hud.pauseBtnTitle" title="' + escapeHtml(t('hud.pauseBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.pauseBtnTitle')) + '">' +
                 '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + pauseCodexSvg() + '</span><span class="ac-tool-key">P</span></span>' +
               '</button>' +
             '</div>' +
@@ -481,16 +523,16 @@ export class HUD {
           '<button type="button" class="ac-prompt-pill" data-action="prompt">' +
             '<span class="ac-prompt-pill-inner">' +
               '<span class="ac-prompt-diamond" aria-hidden="true"></span>' +
-              '<span data-ref="promptText">Vault Ready: [4] Kong · [8] Thief · [5] Reverse</span>' +
+              '<span data-ref="promptText">' + escapeHtml(t('prompt.vaultReady')) + '</span>' +
               '<span class="ac-prompt-diamond" aria-hidden="true"></span>' +
             '</span>' +
           '</button>' +
         '</div>' +
 
         // Landscape-First Multi-Touch Controls: Bottom-Left 360° Virtual Joystick + Bottom-Right Action Cluster
-        '<div class="ac-touch-controls" aria-label="3D Multi-Touch Controls">' +
+        '<div class="ac-touch-controls" data-i18n-aria="touch.controlsAria" aria-label="' + escapeHtml(t('touch.controlsAria')) + '">' +
           '<div class="ac-joystick-zone" data-ref="joystickZone">' +
-            '<div class="ac-joystick-pad" data-ref="joystickPad" role="application" aria-label="Virtual 360 Analog Joystick">' +
+            '<div class="ac-joystick-pad" data-ref="joystickPad" role="application" data-i18n-aria="touch.joystickAria" aria-label="' + escapeHtml(t('touch.joystickAria')) + '">' +
               '<div class="ac-joystick-ring" aria-hidden="true">' +
                 '<span class="ac-joy-tick ac-joy-n"></span>' +
                 '<span class="ac-joy-tick ac-joy-e"></span>' +
@@ -503,15 +545,15 @@ export class HUD {
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="ac-touch-group ac-touch-actions" role="group" aria-label="Right-Thumb Actions">' +
-            '<button type="button" class="ac-touch-btn ac-touch-sync" data-touch="sync" data-ref="touchSyncBtn" aria-label="Synchronize Viewpoint">SYNC</button>' +
-            '<button type="button" class="ac-touch-btn ac-touch-vlt" data-touch="vault" data-ref="touchVaultBtn" aria-label="Smart Vault">VAULT</button>' +
-            '<button type="button" class="ac-touch-btn ac-touch-jmp" data-touch="jump" data-ref="touchJumpBtn" aria-label="Jump and Mantle">JUMP</button>' +
+          '<div class="ac-touch-group ac-touch-actions" role="group" data-i18n-aria="touch.actionsAria" aria-label="' + escapeHtml(t('touch.actionsAria')) + '">' +
+            '<button type="button" class="ac-touch-btn ac-touch-sync" data-touch="sync" data-ref="touchSyncBtn" data-i18n="touch.sync" data-i18n-aria="touch.syncAria" aria-label="' + escapeHtml(t('touch.syncAria')) + '">' + escapeHtml(t('touch.sync')) + '</button>' +
+            '<button type="button" class="ac-touch-btn ac-touch-vlt" data-touch="vault" data-ref="touchVaultBtn" data-i18n="touch.vault" data-i18n-aria="touch.vaultAria" aria-label="' + escapeHtml(t('touch.vaultAria')) + '">' + escapeHtml(t('touch.vault')) + '</button>' +
+            '<button type="button" class="ac-touch-btn ac-touch-jmp" data-touch="jump" data-ref="touchJumpBtn" data-i18n="touch.jump" data-i18n-aria="touch.jumpAria" aria-label="' + escapeHtml(t('touch.jumpAria')) + '">' + escapeHtml(t('touch.jump')) + '</button>' +
           '</div>' +
         '</div>' +
 
         // Bottom 8-Move Parkour Ribbon (Single row centered on desktop, compact 4x2 bottom-right pad on mobile landscape)
-        '<nav class="ac-dock-container" aria-label="Parkour Moves">' +
+        '<nav class="ac-dock-container" data-i18n-aria="hud.parkourMovesAria" aria-label="' + escapeHtml(t('hud.parkourMovesAria')) + '">' +
           '<div class="ac-move-ribbon" data-ref="moveRibbon">' +
             ribbonHtml +
           '</div>' +
@@ -519,25 +561,27 @@ export class HUD {
       '</div>' +
 
       // ==================== TITLE SCREEN OVERLAY ====================
-      '<section class="ac-overlay ac-title-overlay" data-screen="title" aria-label="Title Screen">' +
+      '<section class="ac-overlay ac-title-overlay" data-screen="title" data-i18n-aria="title.screenAria" aria-label="' + escapeHtml(t('title.screenAria')) + '">' +
         '<div class="ac-bevel ac-title-card">' +
           '<div class="ac-bevel-body ac-title-body">' +
+            renderLangSwitcherHtml('title') +
+
             '<div class="ac-title-hero">' +
               '<div class="ac-crest-emblem">' + titleCrestSvg + '</div>' +
-              '<h1 class="ac-main-title">CREED OF THE CANOPY 3D</h1>' +
+              '<h1 class="ac-main-title" data-i18n="title.main">' + escapeHtml(t('title.main')) + '</h1>' +
               '<div class="ac-subtitle-rule">' +
                 '<span class="ac-subtitle-line" aria-hidden="true"></span>' +
-                '<span class="ac-subtitle-text">BABUINO · 3D ANIMUS SEQUENCE</span>' +
+                '<span class="ac-subtitle-text" data-i18n="title.subtitle">' + escapeHtml(t('title.subtitle')) + '</span>' +
                 '<span class="ac-subtitle-line is-right" aria-hidden="true"></span>' +
               '</div>' +
             '</div>' +
 
-            '<div class="ac-seq-grid" role="group" aria-label="Select Sequence">' +
+            '<div class="ac-seq-grid" role="group" data-i18n-aria="title.selectSequenceAria" aria-label="' + escapeHtml(t('title.selectSequenceAria')) + '">' +
               seqCardsHtml +
             '</div>' +
 
             '<div class="ac-showcase-wrap">' +
-              '<div class="ac-showcase-kicker">8-MOVE ASSASSIN PARKOUR REPERTOIRE</div>' +
+              '<div class="ac-showcase-kicker" data-i18n="title.repertoireKicker">' + escapeHtml(t('title.repertoireKicker')) + '</div>' +
               '<div class="ac-showcase-strip">' +
                 showcaseHtml +
               '</div>' +
@@ -545,26 +589,26 @@ export class HUD {
 
             '<div class="ac-cta-row">' +
               '<button type="button" class="ac-btn-primary" data-action="start">' +
-                '<span class="ac-btn-primary-inner">ENTER THE 3D ANIMUS</span>' +
+                '<span class="ac-btn-primary-inner" data-i18n="title.enterAnimus">' + escapeHtml(t('title.enterAnimus')) + '</span>' +
               '</button>' +
               '<button type="button" class="ac-btn-secondary ac-install-btn ac-hidden" data-action="install" data-ref="installBtn">' +
-                '<span class="ac-btn-secondary-inner">INSTALL APP</span>' +
+                '<span class="ac-btn-secondary-inner" data-i18n="title.installApp">' + escapeHtml(t('title.installApp')) + '</span>' +
               '</button>' +
             '</div>' +
 
             '<div class="ac-portrait-tip" aria-live="polite">' +
               '<span class="ac-portrait-tip-diamond" aria-hidden="true"></span>' +
-              '<span>Tip: Rotate to landscape for panoramic handheld view</span>' +
+              '<span data-i18n="title.portraitTip">' + escapeHtml(t('title.portraitTip')) + '</span>' +
             '</div>' +
 
             '<div class="ac-controls-hint">' +
-              '<span><kbd class="ac-kbd">WASD</kbd>Move 3D</span>' +
-              '<span><kbd class="ac-kbd">SPACE</kbd>Jump/Mantle</span>' +
-              '<span><kbd class="ac-kbd">1–8</kbd>8 Parkour Moves</span>' +
-              '<span><kbd class="ac-kbd">SHIFT</kbd>Smart Vault</span>' +
-              '<span><kbd class="ac-kbd">TAB</kbd>3D Chase/Side Cam</span>' +
-              '<span><kbd class="ac-kbd">E</kbd>Eagle Vision</span>' +
-              '<span><kbd class="ac-kbd">F</kbd>Synchronize</span>' +
+              '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">1–8</kbd><span data-i18n="controls.eightMoves">' + escapeHtml(t('controls.eightMoves')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SHIFT</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -578,10 +622,11 @@ export class HUD {
               '<div class="ac-modal-title-group">' +
                 '<span class="ac-modal-crest">' + pauseCrestSvg + '</span>' +
                 '<div>' +
-                  '<h2 class="ac-modal-title" id="ac-codex-heading">ANIMUS 3D CODEX</h2>' +
-                  '<div class="ac-modal-sub" data-ref="pauseSeqSub">MEMORY PAUSED · SEQUENCE I</div>' +
+                  '<h2 class="ac-modal-title" id="ac-codex-heading" data-i18n="pause.heading">' + escapeHtml(t('pause.heading')) + '</h2>' +
+                  '<div class="ac-modal-sub" data-ref="pauseSeqSub">' + escapeHtml(t('pause.memoryPaused', { seq: initLevelText.name.toUpperCase() })) + '</div>' +
                 '</div>' +
               '</div>' +
+              renderLangSwitcherHtml('modal') +
             '</div>' +
 
             '<div class="ac-codex-grid" data-ref="codexGrid">' +
@@ -589,30 +634,30 @@ export class HUD {
             '</div>' +
 
             '<div class="ac-controls-hint">' +
-              '<span><kbd class="ac-kbd">WASD</kbd>Move 3D</span>' +
-              '<span><kbd class="ac-kbd">SPACE</kbd>Jump/Mantle</span>' +
-              '<span><kbd class="ac-kbd">SHIFT / V</kbd>Smart Vault</span>' +
-              '<span><kbd class="ac-kbd">TAB</kbd>3D Chase/Side Cam</span>' +
-              '<span><kbd class="ac-kbd">E</kbd>Eagle Vision</span>' +
-              '<span><kbd class="ac-kbd">F</kbd>Synchronize</span>' +
-              '<span><kbd class="ac-kbd">M</kbd>Mute</span>' +
-              '<span><kbd class="ac-kbd">BACKSPACE</kbd>Restart</span>' +
+              '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">SHIFT / V</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">M</kbd><span data-i18n="controls.mute">' + escapeHtml(t('controls.mute')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">BACKSPACE</kbd><span data-i18n="controls.restart">' + escapeHtml(t('controls.restart')) + '</span></span>' +
             '</div>' +
 
             '<div class="ac-seq-switch-bar">' +
-              '<span class="ac-seq-switch-label">Switch Sequence:</span>' +
+              '<span class="ac-seq-switch-label" data-i18n="pause.switchSequence">' + escapeHtml(t('pause.switchSequence')) + '</span>' +
               seqSwitchHtml +
             '</div>' +
 
             '<div class="ac-cta-row">' +
               '<button type="button" class="ac-btn-primary" data-action="resume">' +
-                '<span class="ac-btn-primary-inner">RESUME MEMORY</span>' +
+                '<span class="ac-btn-primary-inner" data-i18n="pause.resume">' + escapeHtml(t('pause.resume')) + '</span>' +
               '</button>' +
               '<button type="button" class="ac-btn-secondary" data-action="restart">' +
-                '<span class="ac-btn-secondary-inner">RESTART SEQUENCE</span>' +
+                '<span class="ac-btn-secondary-inner" data-i18n="pause.restart">' + escapeHtml(t('pause.restart')) + '</span>' +
               '</button>' +
               '<button type="button" class="ac-btn-secondary" data-action="title">' +
-                '<span class="ac-btn-secondary-inner">TITLE SCREEN</span>' +
+                '<span class="ac-btn-secondary-inner" data-i18n="pause.titleScreen">' + escapeHtml(t('pause.titleScreen')) + '</span>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -627,15 +672,15 @@ export class HUD {
               '<div class="ac-modal-title-group">' +
                 '<span class="ac-modal-crest">' + completeCrestSvg + '</span>' +
                 '<div>' +
-                  '<h2 class="ac-modal-title" id="ac-complete-heading">SEQUENCE SYNCHRONIZED</h2>' +
-                  '<div class="ac-modal-sub" data-ref="completeSeqName">SEQUENCE I · DAWN OF THE CANOPY</div>' +
+                  '<h2 class="ac-modal-title" id="ac-complete-heading" data-i18n="complete.heading">' + escapeHtml(t('complete.heading')) + '</h2>' +
+                  '<div class="ac-modal-sub" data-ref="completeSeqName">' + escapeHtml(initLevelText.name.toUpperCase()) + '</div>' +
                 '</div>' +
               '</div>' +
               '<div class="ac-grade-wrap">' +
                 '<div class="ac-score-block">' +
-                  '<span class="ac-score-kicker">SYNC GRADE</span>' +
+                  '<span class="ac-score-kicker" data-i18n="complete.syncGrade">' + escapeHtml(t('complete.syncGrade')) + '</span>' +
                 '</div>' +
-                '<div class="ac-grade-diamond" aria-label="Sync Grade">' +
+                '<div class="ac-grade-diamond" data-i18n-aria="complete.syncGrade" aria-label="' + escapeHtml(t('complete.syncGrade')) + '">' +
                   '<span class="ac-grade-letter" data-ref="completeGrade">S</span>' +
                 '</div>' +
               '</div>' +
@@ -643,25 +688,25 @@ export class HUD {
 
             '<div class="ac-victory-stats">' +
               '<div class="ac-stat-box">' +
-                '<span class="ac-stat-label">FLOW SCORE</span>' +
+                '<span class="ac-stat-label" data-i18n="hud.flowScore">' + escapeHtml(t('hud.flowScore')) + '</span>' +
                 '<span class="ac-stat-value is-gold" data-ref="completeScore">0</span>' +
               '</div>' +
               '<div class="ac-stat-box">' +
-                '<span class="ac-stat-label">MAX COMBO</span>' +
+                '<span class="ac-stat-label" data-i18n="complete.maxCombo">' + escapeHtml(t('complete.maxCombo')) + '</span>' +
                 '<span class="ac-stat-value is-cyan" data-ref="completeMaxCombo">×1.0</span>' +
               '</div>' +
               '<div class="ac-stat-box">' +
-                '<span class="ac-stat-label">FEATHERS</span>' +
+                '<span class="ac-stat-label" data-i18n="complete.feathers">' + escapeHtml(t('complete.feathers')) + '</span>' +
                 '<span class="ac-stat-value" data-ref="completeFeathers">0 / 0</span>' +
               '</div>' +
               '<div class="ac-stat-box">' +
-                '<span class="ac-stat-label">PARKOUR MASTERY</span>' +
-                '<span class="ac-stat-value is-gold" data-ref="completeMastery">0 / 8</span>' +
+                '<span class="ac-stat-label" data-i18n="complete.parkourMastery">' + escapeHtml(t('complete.parkourMastery')) + '</span>' +
+                '<span class="ac-stat-value is-gold" data-ref="completeMastery">0 / ' + order.length + '</span>' +
               '</div>' +
             '</div>' +
 
             '<div class="ac-showcase-wrap">' +
-              '<div class="ac-showcase-kicker">8-MOVE PARKOUR MASTERY GRID</div>' +
+              '<div class="ac-showcase-kicker" data-i18n="complete.masteryGridKicker">' + escapeHtml(t('complete.masteryGridKicker')) + '</div>' +
               '<div class="ac-mastery-grid" data-ref="victoryMasteryGrid">' +
                 victoryMasteryHtml +
               '</div>' +
@@ -669,13 +714,13 @@ export class HUD {
 
             '<div class="ac-cta-row">' +
               '<button type="button" class="ac-btn-primary" data-action="next-seq">' +
-                '<span class="ac-btn-primary-inner">NEXT SEQUENCE</span>' +
+                '<span class="ac-btn-primary-inner" data-i18n="complete.nextSequence">' + escapeHtml(t('complete.nextSequence')) + '</span>' +
               '</button>' +
               '<button type="button" class="ac-btn-secondary" data-action="restart">' +
-                '<span class="ac-btn-secondary-inner">REPLAY SEQUENCE</span>' +
+                '<span class="ac-btn-secondary-inner" data-i18n="complete.replaySequence">' + escapeHtml(t('complete.replaySequence')) + '</span>' +
               '</button>' +
               '<button type="button" class="ac-btn-secondary" data-action="title">' +
-                '<span class="ac-btn-secondary-inner">TITLE SCREEN</span>' +
+                '<span class="ac-btn-secondary-inner" data-i18n="pause.titleScreen">' + escapeHtml(t('pause.titleScreen')) + '</span>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -683,14 +728,14 @@ export class HUD {
       '</div>' +
 
       // ==================== MOBILE PORTRAIT ROTATE OVERLAY ====================
-      '<div class="ac-rotate-overlay" data-ref="rotateOverlay" data-active-play="false" role="dialog" aria-label="Rotate Device to Landscape">' +
+      '<div class="ac-rotate-overlay" data-ref="rotateOverlay" data-active-play="false" role="dialog" data-i18n-aria="rotate.aria" aria-label="' + escapeHtml(t('rotate.aria')) + '">' +
         '<div class="ac-bevel ac-rotate-card">' +
           '<div class="ac-bevel-body ac-rotate-body">' +
             '<div class="ac-rotate-icon" aria-hidden="true">' + rotateLandscapeSvg() + '</div>' +
-            '<h2 class="ac-rotate-title">ROTATE TO LANDSCAPE</h2>' +
-            '<p class="ac-rotate-sub">Panoramic handheld view gives full 3D visibility with dual-thumb parkour controls.</p>' +
+            '<h2 class="ac-rotate-title" data-i18n="rotate.title">' + escapeHtml(t('rotate.title')) + '</h2>' +
+            '<p class="ac-rotate-sub" data-i18n="rotate.subtitle">' + escapeHtml(t('rotate.subtitle')) + '</p>' +
             '<button type="button" class="ac-btn-secondary ac-rotate-dismiss" data-action="dismiss-rotate">' +
-              '<span class="ac-btn-secondary-inner">Play in Portrait Anyway</span>' +
+              '<span class="ac-btn-secondary-inner" data-i18n="rotate.dismiss">' + escapeHtml(t('rotate.dismiss')) + '</span>' +
             '</button>' +
           '</div>' +
         '</div>' +
@@ -750,12 +795,18 @@ export class HUD {
 
     this._el.seqCards = Array.from(this._root.querySelectorAll('[data-seq-idx]'));
     this._el.switchSeqBtns = Array.from(this._root.querySelectorAll('[data-switch-seq]'));
+    this._el.langBtns = Array.from(this._root.querySelectorAll('[data-lang]'));
+    this._el.showcaseItems = {};
     this._el.codexItems = {};
     this._el.victoryTiles = {};
 
     const medNodes = this._root.querySelectorAll('[data-move-id]');
     for (let m = 0; m < medNodes.length; m++) {
       this._medallions[medNodes[m].getAttribute('data-move-id')] = medNodes[m];
+    }
+    const showcaseNodes = this._root.querySelectorAll('[data-showcase-move]');
+    for (let sh = 0; sh < showcaseNodes.length; sh++) {
+      this._el.showcaseItems[showcaseNodes[sh].getAttribute('data-showcase-move')] = showcaseNodes[sh];
     }
     const codexNodes = this._root.querySelectorAll('[data-codex-move]');
     for (let c = 0; c < codexNodes.length; c++) {
@@ -767,6 +818,121 @@ export class HUD {
     }
 
     this._bindEvents();
+  }
+
+  _applyTranslations() {
+    if (!this._root) return;
+    const activeLang = getLang();
+
+    // 1. Sync all EN | CA | ES buttons across Title & Pause/Codex
+    if (this._el.langBtns) {
+      for (let i = 0; i < this._el.langBtns.length; i++) {
+        const btn = this._el.langBtns[i];
+        const isAct = btn.getAttribute('data-lang') === activeLang;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      }
+    }
+
+    // 2. Refresh all static data-i18n text, aria-label, and title attributes
+    const textNodes = this._root.querySelectorAll('[data-i18n]');
+    for (let i = 0; i < textNodes.length; i++) {
+      const key = textNodes[i].getAttribute('data-i18n');
+      if (key) textNodes[i].textContent = t(key);
+    }
+
+    const ariaNodes = this._root.querySelectorAll('[data-i18n-aria]');
+    for (let i = 0; i < ariaNodes.length; i++) {
+      const key = ariaNodes[i].getAttribute('data-i18n-aria');
+      if (key) ariaNodes[i].setAttribute('aria-label', t(key));
+    }
+
+    const titleNodes = this._root.querySelectorAll('[data-i18n-title]');
+    for (let i = 0; i < titleNodes.length; i++) {
+      const key = titleNodes[i].getAttribute('data-i18n-title');
+      if (key) titleNodes[i].setAttribute('title', t(key));
+    }
+
+    // 3. Refresh all 8 move ribbons, showcase, codex descriptions & victory tiles
+    const order = getMoveOrder();
+    for (let i = 0; i < order.length; i++) {
+      const id = order[i];
+      const def = getMoveDef(id);
+      const mvText = getMoveText(id);
+      const shortName = mvText.shortName || SHORT_NAMES[id] || def.name || id;
+      const moveDesc = mvText.description || def.description || def.creedTitle || '';
+      const keyRaw = def.key || String(i + 1);
+
+      const med = this._medallions[id];
+      if (med) {
+        med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: keyRaw }));
+        const nameEl = med.querySelector('.ac-medallion-name');
+        if (nameEl) nameEl.textContent = shortName;
+      }
+
+      const sh = this._el.showcaseItems && this._el.showcaseItems[id];
+      if (sh) {
+        const shName = sh.querySelector('.ac-showcase-name');
+        if (shName) shName.textContent = shortName;
+      }
+
+      const codex = this._el.codexItems && this._el.codexItems[id];
+      if (codex) {
+        const cName = codex.querySelector('.ac-codex-name');
+        const cDesc = codex.querySelector('.ac-codex-desc');
+        if (cName) cName.textContent = shortName;
+        if (cDesc) cDesc.textContent = moveDesc;
+      }
+
+      const vic = this._el.victoryTiles && this._el.victoryTiles[id];
+      if (vic) {
+        const vName = vic.querySelector('.ac-mastery-tile-name');
+        if (vName) vName.textContent = shortName;
+      }
+    }
+
+    // 4. Refresh all 3 Sequence selector cards & pause mini sequence switcher
+    const levels = getLevels();
+    for (let s = 0; s < levels.length; s++) {
+      const lvText = getLevelText(s);
+      const card = this._el.seqCards && this._el.seqCards[s];
+      if (card) {
+        const romanEl = card.querySelector('.ac-seq-roman');
+        const tagEl = card.querySelector('.ac-seq-tag');
+        const nameEl = card.querySelector('.ac-seq-name');
+        const descEl = card.querySelector('.ac-seq-desc');
+        if (romanEl) romanEl.textContent = lvText.seqBadge;
+        if (tagEl) tagEl.textContent = lvText.themeLabel;
+        if (nameEl) nameEl.textContent = lvText.cardTitle;
+        if (descEl) descEl.textContent = lvText.subtitle;
+      }
+      const swBtn = this._el.switchSeqBtns && this._el.switchSeqBtns[s];
+      if (swBtn) {
+        swBtn.textContent = lvText.cardTitle;
+      }
+    }
+
+    // 5. Reset diff-cache so dynamic HUD labels & prompts immediately refresh
+    this._prev.health = -1;
+    this._prev.maxHealth = -1;
+    this._prev.seqTitle = '';
+    this._prev.masteryCount = -1;
+    this._prev.score = -1;
+    this._prev.cameraMode = '';
+    this._prev.promptKey = '';
+
+    // 6. Re-sync Codex/Victory and live HUD state without changing active screen or selection
+    this._syncCodexAndVictory(this._lastState);
+    if (this._lastState) {
+      this.update(this._lastState);
+    } else {
+      const initLv = getLevelText(this._selectedLevel);
+      if (this._el.seqLabel) this._el.seqLabel.textContent = initLv.hudLabel;
+      if (this._el.masteryCount) {
+        this._el.masteryCount.textContent = t('hud.movesCount', { done: 0, total: order.length });
+      }
+      if (this._el.promptText) this._el.promptText.textContent = t('prompt.vaultReady');
+    }
   }
 
   _tryLockLandscape() {
@@ -864,6 +1030,13 @@ export class HUD {
       // Avoid keeping keyboard focus trapped on HUD buttons during gameplay
       if (btn.closest('[data-layer="hud"]')) {
         btn.blur();
+      }
+
+      // Language selector button (EN | CA | ES) on Title Screen & Pause/Codex Modal
+      const langCode = btn.getAttribute('data-lang');
+      if (langCode) {
+        setLang(langCode);
+        return;
       }
 
       // Move medallion click (skip if already fired immediately on pointerdown)
@@ -1098,10 +1271,11 @@ export class HUD {
     this._setSelectedLevel(lvlIdx);
 
     const activeLevel = level || levels[lvlIdx] || levels[0];
-    const seqName = (activeLevel && activeLevel.name) || ('Sequence ' + (ROMANS[lvlIdx] || (lvlIdx + 1)));
+    const lvText = getLevelText(lvlIdx);
+    const seqName = (lvText && lvText.name) || (activeLevel && activeLevel.name) || ('Sequence ' + (ROMANS[lvlIdx] || (lvlIdx + 1)));
 
     if (this._el.pauseSeqSub) {
-      this._el.pauseSeqSub.textContent = 'MEMORY PAUSED · ' + seqName.toUpperCase();
+      this._el.pauseSeqSub.textContent = t('pause.memoryPaused', { seq: seqName.toUpperCase() });
     }
 
     const order = getMoveOrder();
@@ -1120,7 +1294,7 @@ export class HUD {
       if (vNode) {
         vNode.classList.toggle('is-mastered', done);
         const stateEl = vNode.querySelector('.ac-mastery-tile-state');
-        if (stateEl) stateEl.textContent = done ? 'MASTERED' : 'UNPERFORMED';
+        if (stateEl) stateEl.textContent = done ? t('complete.mastered') : t('complete.unperformed');
       }
     }
 
@@ -1263,14 +1437,15 @@ export class HUD {
         pips[i].classList.toggle('is-filled', i < health);
       }
       this._el.syncDiamonds.classList.toggle('is-low', health <= 2);
-      this._el.syncDiamonds.setAttribute('aria-label', 'Animus Sync ' + health + ' of ' + maxHealth);
+      this._el.syncDiamonds.setAttribute('aria-label', t('hud.syncAria', { health, maxHealth }));
     }
 
     // 2. Sequence Title Label
     const lvlIdx = typeof state.levelIndex === 'number' ? state.levelIndex : (level && typeof level.index === 'number' ? level.index : 0);
-    const seqTitle = level && level.name
+    const lvText = getLevelText(lvlIdx);
+    const seqTitle = (lvText && lvText.hudLabel) || (level && level.name
       ? level.name.replace(/^Sequence\s+/i, 'SEQ ')
-      : ('SEQ ' + (ROMANS[lvlIdx] || (lvlIdx + 1)));
+      : ('SEQ ' + (ROMANS[lvlIdx] || (lvlIdx + 1))));
     if (seqTitle !== prev.seqTitle) {
       prev.seqTitle = seqTitle;
       this._el.seqLabel.textContent = seqTitle;
@@ -1324,14 +1499,15 @@ export class HUD {
     if (camMode !== prev.cameraMode) {
       prev.cameraMode = camMode;
       const isSide = camMode === 'side';
+      const camTitle = isSide ? t('hud.camSideTitle') : t('hud.camChaseTitle');
       this._el.cameraBtn.setAttribute('data-cam-mode', camMode);
       this._el.cameraBtn.classList.toggle('is-side', isSide);
       this._el.cameraBtn.setAttribute('aria-pressed', isSide ? 'true' : 'false');
-      this._el.cameraBtn.setAttribute('title', isSide ? 'Camera Mode: Side Profile (TAB)' : 'Camera Mode: 3D Chase (TAB)');
-      this._el.cameraBtn.setAttribute('aria-label', isSide ? 'Camera Mode: Side Profile (TAB)' : 'Camera Mode: 3D Chase (TAB)');
+      this._el.cameraBtn.setAttribute('title', camTitle);
+      this._el.cameraBtn.setAttribute('aria-label', camTitle);
       this._el.camIcon.innerHTML = cameraSvg(camMode);
       if (this._el.camModeTag) {
-        this._el.camModeTag.textContent = isSide ? 'SID' : '3D';
+        this._el.camModeTag.textContent = isSide ? t('hud.camTagSide') : t('hud.camTagChase');
       }
     }
 
@@ -1378,7 +1554,7 @@ export class HUD {
 
     if (masteredCount !== prev.masteryCount) {
       prev.masteryCount = masteredCount;
-      this._el.masteryCount.textContent = masteredCount + '/' + order.length + ' MOVES';
+      this._el.masteryCount.textContent = t('hud.movesCount', { done: masteredCount, total: order.length });
       this._el.masteryChip.classList.toggle('is-complete', masteredCount >= order.length);
     }
 
@@ -1428,10 +1604,10 @@ export class HUD {
       promptMode = 'viewpoint';
       if (vpSynced) {
         promptKey = 'vp-leap';
-        promptText = 'Synchronized · Dive Forward for Leap of Faith';
+        promptText = t('prompt.vpLeap');
       } else {
         promptKey = 'vp-sync';
-        promptText = 'Press [F] to Synchronize · Leap of Faith';
+        promptText = t('prompt.vpSync');
       }
     } else if (!hidePrompt && hasNearVault) {
       const prefRaw = nearVaultObj && nearVaultObj.preferred
@@ -1439,7 +1615,7 @@ export class HUD {
         : '';
       promptMode = 'vault';
       promptKey = 'vault-' + prefRaw.toLowerCase();
-      promptText = 'Vault Ready: [4] Kong · [8] Thief · [5] Reverse';
+      promptText = t('prompt.vaultReady');
     }
 
     if (promptKey !== prev.promptKey) {
