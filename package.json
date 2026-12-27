@@ -1,0 +1,17 @@
+{
+  "name": "babuino-creed-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Creed of the Canopy 3D: Babuino — Three.js WebGL jungle parkour platformer",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --sourcemap --outfile=dist/bundle.js",
+    "validate:levels": "node -e \"import('./src/levels.js').then(m => { const r = m.validateLevels(); console.log(JSON.stringify(r, null, 2)); if (!r.ok) process.exit(1); })\""
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}
