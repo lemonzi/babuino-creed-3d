@@ -182,6 +182,7 @@ export class Engine3D {
     this._camOrbitYaw = 0;
     this._camOrbitPitch = 0;
     this._camOrbitHoldTimer = 0;
+    this._camZoom = 1.0;
     this._camBasePos = { x: 0, y: 4, z: 9 };
     this._camBaseLookAt = { x: 0, y: 1.5, z: -4 };
     this._shakeMag = 0;
@@ -193,7 +194,8 @@ export class Engine3D {
       pos: { x: 0, y: 4, z: 9 },
       lookAt: { x: 0, y: 1.5, z: -4 },
       fov: 58,
-      shake: 0
+      shake: 0,
+      zoom: 1.0
     };
   }
 
@@ -501,6 +503,17 @@ export class Engine3D {
     this._camOrbitYaw = clamp(this._camOrbitYaw - x * 0.0055, -1.15, 1.15);
     this._camOrbitPitch = clamp(this._camOrbitPitch + y * 0.0042, -0.35, 0.45);
     this._camOrbitHoldTimer = 0.65;
+  }
+
+  setCameraZoom(mult) {
+    const next = clamp(Number(mult) || 1.0, 0.75, 1.35);
+    this._camZoom = next;
+    if (this.camera) this.camera.zoom = next;
+    return next;
+  }
+
+  addCameraZoom(delta) {
+    return this.setCameraZoom(this._camZoom + (Number(delta) || 0));
   }
 
   toggleCameraMode() {
@@ -2780,13 +2793,14 @@ export class Engine3D {
     }
 
     // 5. Dramatic 3D Side-Profile Diorama Camera ('side')
+    const zoom = clamp(this._camZoom || 1.0, 0.75, 1.35);
     if (this.cameraMode === 'side') {
       const speedSurge = clamp(p.speedRatio * 4.5 + this.stats.flow * 2.5, 0, 7);
       const zLead = clamp(p.vz * 0.14, -2.5, 1.5);
       return {
         pos: {
-          x: p.x + 13.5,
-          y: p.y + 3.2 + this._camOrbitPitch * 3.0,
+          x: p.x + 13.5 * zoom,
+          y: p.y + (3.2 + this._camOrbitPitch * 3.0) * (0.85 + 0.15 * zoom),
           z: p.z - 2.2 + zLead * 0.4 + this._camOrbitYaw * 2.0
         },
         lookAt: {
@@ -2801,8 +2815,8 @@ export class Engine3D {
     // 6. Third-Person Sun-Runner Chase Camera ('chase')
     const oy = this._camOrbitYaw;
     const op = this._camOrbitPitch;
-    const dist = 8.2;
-    const height = 3.4 + op * 3.6;
+    const dist = 8.2 * zoom;
+    const height = (3.4 + op * 3.6) * (0.85 + 0.15 * zoom);
 
     const offsetX = Math.sin(oy) * dist;
     const offsetZ = Math.cos(oy) * dist;
@@ -2877,6 +2891,7 @@ export class Engine3D {
     this.camera.lookAt.y = this._camBaseLookAt.y;
     this.camera.lookAt.z = this._camBaseLookAt.z;
     this.camera.shake = this._shakeMag * 0.24;
+    this.camera.zoom = this._camZoom;
   }
 }
 

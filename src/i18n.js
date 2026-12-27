@@ -30,11 +30,19 @@ const STRINGS = Object.freeze({
     'controls.jumpMantle': 'Jump/Mantle',
     'controls.sevenMoves': '7 Parkour Moves',
     'controls.smartVault': 'Smart Vault',
+    'controls.orbitZoom': 'Orbit & Zoom',
     'controls.cameraToggle': '3D Chase/Side Cam',
     'controls.eagleVision': 'Canopy Sight',
     'controls.synchronize': 'Summit Call',
     'controls.mute': 'Mute',
     'controls.restart': 'Restart',
+    'controls.desktopHeading': 'KEYBOARD + MOUSE',
+    'controls.gamepadHeading': 'GAMEPAD (XBOX / PS / STEAM DECK)',
+    'controls.gpMove': 'Move 3D',
+    'controls.gpOrbit': 'Orbit Cam',
+    'controls.gpMoves': '7 Parkour Moves',
+    'controls.gpPause': 'Guide / Pause',
+    'controls.titleGamepadHint': 'Gamepad Ready',
 
     'hud.sync': 'SPIRIT',
     'hud.flow': 'FLOW',
@@ -58,7 +66,9 @@ const STRINGS = Object.freeze({
 
     'prompt.vpLeap': 'Beacon Lit · Dive Forward for Canopy Plunge',
     'prompt.vpSync': 'Press [F] for Summit Call · Canopy Plunge',
+    'prompt.vpSyncGamepad': 'Press [Y] for Summit Call · Canopy Plunge',
     'prompt.vaultReady': 'Vault Ready: [3] Kong · [7] Thief · [4] Reverse',
+    'prompt.vaultReadyGamepad': 'Vault Ready: [B] Smart Vault · [RB] Kong · [RT] Thief',
 
     'tutorial.kicker': 'SOLAR SHRINE AWAKENED',
     'tutorial.aria': 'Sun-Runner Technique Briefing',
@@ -68,7 +78,7 @@ const STRINGS = Object.freeze({
     'brief.screenAria': 'Chapter Briefing',
     'brief.kicker': 'SUN-STONE CHRONICLES',
     'brief.beginMemory': 'BEGIN THE RUN',
-    'brief.skipHint': 'Press SPACE or ENTER to bound into the canopy',
+    'brief.skipHint': 'Press SPACE, ENTER, or Gamepad [A] to bound into the canopy',
     'brief.backTitle': 'TITLE',
 
     'touch.controlsAria': '3D Multi-Touch Controls',
@@ -135,9 +145,11 @@ const STRINGS = Object.freeze({
     'callout.desyncSub': 'Returning to the last kindled waystone...',
     'callout.camChaseTitle': '3D CHASE CAMERA',
     'callout.camSideTitle': '3D SIDE CAMERA',
-    'callout.camChaseSub': 'Dynamic over-the-shoulder view · Drag mouse to orbit',
-    'callout.camSideSub': 'Profile canyon framing · Press TAB to toggle',
-    'callout.startFallbackSub': 'Awaken all 7 parkour moves & reach the Sky Perch'
+    'callout.camChaseSub': 'Drag mouse or R-Stick to orbit · Wheel to zoom',
+    'callout.camSideSub': 'Profile canyon framing · Press TAB or R3 to toggle',
+    'callout.startFallbackSub': 'Awaken all 7 parkour moves & reach the Sky Perch',
+    'callout.gamepadConnectedTitle': 'GAMEPAD CONNECTED',
+    'callout.gamepadConnectedSub': 'L-Stick move · R-Stick orbit · A jump · B vault · X/LB/RB/Y/LT/RT moves'
   }),
 
   ca: Object.freeze({
@@ -158,11 +170,19 @@ const STRINGS = Object.freeze({
     'controls.jumpMantle': 'Saltar/Grimpar',
     'controls.sevenMoves': '7 Moviments',
     'controls.smartVault': 'Vault intel·ligent',
+    'controls.orbitZoom': 'Orbitar i Zoom',
     'controls.cameraToggle': 'Càmera 3D/Lateral',
     'controls.eagleVision': 'Visió del Dossel',
     'controls.synchronize': 'Crida del Cim',
     'controls.mute': 'Silenciar',
     'controls.restart': 'Reiniciar',
+    'controls.desktopHeading': 'TECLAT + RATOLÍ',
+    'controls.gamepadHeading': 'COMANDAMENT (XBOX / PS / STEAM DECK)',
+    'controls.gpMove': 'Moure en 3D',
+    'controls.gpOrbit': 'Orbitar Càm.',
+    'controls.gpMoves': '7 Moviments',
+    'controls.gpPause': 'Guia / Pausa',
+    'controls.titleGamepadHint': 'Comandament actiu',
 
     'hud.sync': 'ESPERIT',
     'hud.flow': 'FLUX',
@@ -186,7 +206,9 @@ const STRINGS = Object.freeze({
 
     'prompt.vpLeap': 'Far Encès · Llança’t endavant per al Salt del Dossel',
     'prompt.vpSync': 'Prem [F] per a la Crida del Cim · Salt del Dossel',
+    'prompt.vpSyncGamepad': 'Prem [Y] per a la Crida del Cim · Salt del Dossel',
     'prompt.vaultReady': 'Vault a punt: [3] Kong · [7] Thief · [4] Reverse',
+    'prompt.vaultReadyGamepad': 'Vault a punt: [B] Intel·ligent · [RB] Kong · [RT] Thief',
 
     'tutorial.kicker': 'SANTUARI SOLAR DESPERTAT',
     'tutorial.aria': 'Guia de tècnica del Corredor Solar',
@@ -196,7 +218,7 @@ const STRINGS = Object.freeze({
     'brief.screenAria': 'Resum del capítol',
     'brief.kicker': 'CRÒNIQUES DE PEDRA SOLAR',
     'brief.beginMemory': 'INICIAR LA CURSA',
-    'brief.skipHint': 'Prem ESPAI o RETORN per saltar cap al dossel',
+    'brief.skipHint': 'Prem ESPAI, RETORN o [A] al comandament per saltar al dossel',
     'brief.backTitle': 'TÍTOL',
 
     'touch.controlsAria': 'Controls multitàctils 3D',
@@ -263,9 +285,11 @@ const STRINGS = Object.freeze({
     'callout.desyncSub': 'Tornant a l’última fita solar encesa...',
     'callout.camChaseTitle': 'CÀMERA 3D PERSECUCIÓ',
     'callout.camSideTitle': 'CÀMERA 3D LATERAL',
-    'callout.camChaseSub': 'Vista dinàmica sobre l’espatlla · Arrossega el ratolí per orbitar',
-    'callout.camSideSub': 'Enquadrament lateral del congost · Prem TAB per canviar',
-    'callout.startFallbackSub': 'Desperta els 7 moviments de parkour i arriba al Mirador del Cel'
+    'callout.camChaseSub': 'Arrossega el ratolí o Stick D per orbitar · Roda per zoom',
+    'callout.camSideSub': 'Enquadrament lateral del congost · Prem TAB o R3 per canviar',
+    'callout.startFallbackSub': 'Desperta els 7 moviments de parkour i arriba al Mirador del Cel',
+    'callout.gamepadConnectedTitle': 'COMANDAMENT CONNECTAT',
+    'callout.gamepadConnectedSub': 'Stick E mou · Stick D orbita · A salt · B vault · X/LB/RB/Y/LT/RT movs'
   }),
 
   es: Object.freeze({
@@ -286,11 +310,19 @@ const STRINGS = Object.freeze({
     'controls.jumpMantle': 'Saltar/Trepar',
     'controls.sevenMoves': '7 Movimientos',
     'controls.smartVault': 'Vault inteligente',
+    'controls.orbitZoom': 'Orbitar y Zoom',
     'controls.cameraToggle': 'Cámara 3D/Lateral',
     'controls.eagleVision': 'Visión del Dosel',
     'controls.synchronize': 'Llamada Cumbre',
     'controls.mute': 'Silenciar',
     'controls.restart': 'Reiniciar',
+    'controls.desktopHeading': 'TECLADO + RATÓN',
+    'controls.gamepadHeading': 'MANDO (XBOX / PS / STEAM DECK)',
+    'controls.gpMove': 'Mover en 3D',
+    'controls.gpOrbit': 'Orbitar Cám.',
+    'controls.gpMoves': '7 Movimientos',
+    'controls.gpPause': 'Guía / Pausa',
+    'controls.titleGamepadHint': 'Mando compatible',
 
     'hud.sync': 'ESPÍRITU',
     'hud.flow': 'FLUJO',
@@ -314,7 +346,9 @@ const STRINGS = Object.freeze({
 
     'prompt.vpLeap': 'Faro Encendido · Lánzate adelante para el Salto del Dosel',
     'prompt.vpSync': 'Pulsa [F] para Llamada de la Cumbre · Salto del Dosel',
+    'prompt.vpSyncGamepad': 'Pulsa [Y] para Llamada de la Cumbre · Salto del Dosel',
     'prompt.vaultReady': 'Vault listo: [3] Kong · [7] Thief · [4] Reverse',
+    'prompt.vaultReadyGamepad': 'Vault listo: [B] Inteligente · [RB] Kong · [RT] Thief',
 
     'tutorial.kicker': 'SANTUARIO SOLAR DESPERTADO',
     'tutorial.aria': 'Guía de técnica del Corredor Solar',
@@ -324,7 +358,7 @@ const STRINGS = Object.freeze({
     'brief.screenAria': 'Resumen del capítulo',
     'brief.kicker': 'CRÓNICAS DE PIEDRA SOLAR',
     'brief.beginMemory': 'INICIAR LA CARRERA',
-    'brief.skipHint': 'Pulsa ESPACIO o ENTER para saltar al dosel',
+    'brief.skipHint': 'Pulsa ESPACIO, ENTER o [A] en mando para saltar al dosel',
     'brief.backTitle': 'TÍTULO',
 
     'touch.controlsAria': 'Controles multitáctiles 3D',
@@ -391,9 +425,11 @@ const STRINGS = Object.freeze({
     'callout.desyncSub': 'Volviendo al último hito solar encendido...',
     'callout.camChaseTitle': 'CÁMARA 3D PERSECUCIÓN',
     'callout.camSideTitle': 'CÁMARA 3D LATERAL',
-    'callout.camChaseSub': 'Vista dinámica sobre el hombro · Arrastra el ratón para orbitar',
-    'callout.camSideSub': 'Encuadre lateral del desfiladero · Pulsa TAB para cambiar',
-    'callout.startFallbackSub': 'Despierta los 7 movimientos de parkour y alcanza el Mirador del Cielo'
+    'callout.camChaseSub': 'Arrastra el ratón o Stick D para orbitar · Rueda para zoom',
+    'callout.camSideSub': 'Encuadre lateral del desfiladero · Pulsa TAB o R3 para cambiar',
+    'callout.startFallbackSub': 'Despierta los 7 movimientos de parkour y alcanza el Mirador del Cielo',
+    'callout.gamepadConnectedTitle': 'MANDO CONECTADO',
+    'callout.gamepadConnectedSub': 'Stick I mueve · Stick D orbita · A salto · B vault · X/LB/RB/Y/LT/RT movs'
   })
 });
 

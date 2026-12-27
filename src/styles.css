@@ -100,6 +100,14 @@
     touch-action: none;
   }
 
+  html[data-input-mode='desktop'] #game-canvas.is-playing-desktop {
+    cursor: grab;
+  }
+
+  html[data-input-mode='desktop'] #game-canvas.is-orbiting {
+    cursor: grabbing;
+  }
+
   #hud-root {
     position: fixed;
     inset: 0;
@@ -1189,6 +1197,14 @@
     line-height: 1;
   }
 
+  html[data-input-mode='gamepad'] .ac-medallion-key {
+    left: 5px;
+    font-size: 8.5px;
+    letter-spacing: -0.02em;
+    color: var(--ac-cyan);
+    text-shadow: 0 0 6px var(--ac-cyan-glow);
+  }
+
   .ac-medallion-pip {
     position: absolute;
     top: 5px;
@@ -1333,7 +1349,7 @@
     color: #ffffff;
   }
 
-  /* ---- 3D HANDHELD MULTI-TOUCH CONTROLS: 360° VIRTUAL JOYSTICK + RIGHT-THUMB ACTIONS (hidden on desktop) ---- */
+  /* ---- 3D HANDHELD MULTI-TOUCH CONTROLS: 360° VIRTUAL JOYSTICK + RIGHT-THUMB ACTIONS (ONLY in touch mode) ---- */
   .ac-touch-controls {
     display: none;
     position: absolute;
@@ -1344,6 +1360,10 @@
     align-items: flex-end;
     pointer-events: none;
     z-index: 13;
+  }
+
+  html[data-input-mode='touch'] .ac-touch-controls {
+    display: flex;
   }
 
   /* Bottom-Left 360° Virtual Analog Joystick */
@@ -2145,6 +2165,57 @@
     border: 1px solid rgba(240, 184, 75, 0.34);
   }
 
+  .ac-kbd-gp {
+    color: var(--ac-cyan);
+    background: rgba(46, 230, 166, 0.12);
+    border-color: rgba(46, 230, 166, 0.42);
+  }
+
+  .ac-controls-gp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .ac-controls-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid rgba(247, 241, 227, 0.12);
+  }
+
+  .ac-controls-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 10px;
+    background: rgba(10, 18, 16, 0.54);
+    border: 1px solid rgba(240, 184, 75, 0.2);
+  }
+
+  .ac-controls-section-title {
+    font-family: var(--ac-font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ac-gold);
+  }
+
+  .ac-controls-section-gp {
+    color: var(--ac-cyan);
+  }
+
+  .ac-controls-hint-modal {
+    justify-content: flex-start;
+    padding-top: 0;
+    border-top: 0;
+    gap: 4px 10px;
+    font-size: 9.5px;
+  }
+
   /* ---- CHAPTER BRIEFING OVERLAY ---- */
   .ac-brief-overlay {
     background:
@@ -2915,6 +2986,68 @@
    ========================================================================= */
 @layer responsive {
   @media (max-width: 900px) {
+    .ac-hud-top {
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      gap: 8px;
+    }
+
+    .ac-status-inner {
+      min-width: 0;
+      padding: 7px 10px 7px 12px;
+      gap: 5px;
+    }
+
+    .ac-status-top-row {
+      gap: 8px;
+    }
+
+    .ac-seq-label {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      max-width: 155px;
+    }
+
+    .ac-right-cluster {
+      gap: 6px;
+    }
+
+    .ac-score-inner {
+      padding: 6px 11px 8px;
+      gap: 8px;
+      min-height: 36px;
+    }
+
+    .ac-score-val {
+      font-size: 17px;
+    }
+
+    .ac-combo-badge {
+      min-width: 56px;
+      padding: 2px 6px 3px;
+    }
+
+    .ac-combo-mult {
+      font-size: 14px;
+    }
+
+    .ac-tool-buttons {
+      gap: 4px;
+    }
+
+    .ac-tool-btn {
+      --cut: 6px;
+      width: 36px;
+      height: 36px;
+    }
+
+    .ac-tool-icon,
+    .ac-tool-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
     .ac-medallion {
       width: 68px;
       height: 58px;
@@ -2944,16 +3077,13 @@
       grid-column: auto;
     }
 
+    .ac-controls-sections {
+      grid-template-columns: 1fr;
+    }
+
     .ac-mastery-tile {
       flex: 0 1 calc(50% - 4px);
       min-width: 120px;
-    }
-  }
-
-  /* Enable multi-touch controls on touch/handheld viewports; keep Desktop (>860px & pointer:fine) pristine */
-  @media (max-width: 860px), (max-height: 520px), (pointer: coarse) {
-    .ac-touch-controls {
-      display: flex;
     }
   }
 
@@ -3163,7 +3293,7 @@
       font-size: 10.5px;
     }
 
-    .ac-lore-slot {
+    html[data-input-mode='touch'] .ac-lore-slot {
       bottom: 262px;
       width: calc(100vw - 24px);
     }
@@ -3176,14 +3306,14 @@
       font-size: 11.5px;
     }
 
-    .ac-dock-container {
+    html[data-input-mode='touch'] .ac-dock-container {
       bottom: max(8px, env(safe-area-inset-bottom));
       width: calc(100vw - 16px);
       max-width: calc(100vw - 16px);
     }
 
-    /* Balanced 4x2 Ribbon grid: 7 parkour moves + 8th Guide tile (zero orphan hole!) */
-    .ac-move-ribbon {
+    /* Balanced 4x2 Ribbon grid in Touch mode: 7 parkour moves + 8th Guide tile (zero orphan hole!) */
+    html[data-input-mode='touch'] .ac-move-ribbon {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 4px;
@@ -3192,15 +3322,21 @@
       clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
     }
 
-    .ac-medallion {
+    html[data-input-mode='touch'] .ac-medallion {
       --cut: 6px;
       width: 100%;
       min-width: 0;
       height: 48px;
     }
 
-    .ac-medallion-codex {
+    html[data-input-mode='touch'] .ac-medallion-codex {
       display: block;
+    }
+
+    html[data-input-mode='desktop'] .ac-medallion,
+    html[data-input-mode='gamepad'] .ac-medallion {
+      width: clamp(46px, 12.2vw, 66px);
+      height: 54px;
     }
 
     .ac-medallion-inner {
@@ -3233,7 +3369,7 @@
     }
 
     /* Portrait: Left 360° Joystick & Right-Thumb Actions cleanly above the 4x2 ribbon */
-    .ac-touch-controls {
+    html[data-input-mode='touch'] .ac-touch-controls {
       left: 12px;
       right: 12px;
       bottom: calc(max(8px, env(safe-area-inset-bottom)) + 114px);
@@ -3275,7 +3411,7 @@
       padding: 0 6px;
     }
 
-    .ac-prompt-wrap {
+    html[data-input-mode='touch'] .ac-prompt-wrap {
       bottom: 222px;
       width: calc(100vw - 20px);
       max-width: calc(100vw - 20px);
@@ -3330,7 +3466,8 @@
       gap: 2px;
     }
 
-    .ac-controls-hint {
+    html[data-input-mode='touch'] .ac-controls-hint,
+    html[data-input-mode='touch'] .ac-controls-sections {
       display: none;
     }
 
@@ -3565,8 +3702,8 @@
       line-height: 1.25;
     }
 
-    /* Lore Whisper sits cleanly in bottom-center open corridor between Joystick & Move Pad */
-    .ac-lore-slot {
+    /* Lore Whisper sits cleanly in bottom-center open corridor between Joystick & Move Pad in Touch mode */
+    html[data-input-mode='touch'] .ac-lore-slot {
       bottom: 50px;
       width: min(350px, calc(100vw - 420px));
     }
@@ -3584,8 +3721,8 @@
       line-height: 1.25;
     }
 
-    /* Full-layer multi-touch container: Bottom-Left Joystick + Bottom-Right Action Cluster */
-    .ac-touch-controls {
+    /* Full-layer multi-touch container: Bottom-Left Joystick + Bottom-Right Action Cluster (ONLY in touch mode) */
+    html[data-input-mode='touch'] .ac-touch-controls {
       display: flex;
       position: absolute;
       inset: 0;
@@ -3596,7 +3733,7 @@
       z-index: 13;
     }
 
-    .ac-joystick-zone {
+    html[data-input-mode='touch'] .ac-joystick-zone {
       position: absolute;
       left: max(18px, env(safe-area-inset-left));
       bottom: max(14px, env(safe-area-inset-bottom));
@@ -3613,8 +3750,8 @@
       margin: -21px 0 0 -21px;
     }
 
-    /* Bottom-Right Compact 4x2 Parkour Pad (7 moves + 8th Guide tile, zero hole!) */
-    .ac-dock-container {
+    /* Bottom-Right Compact 4x2 Parkour Pad (7 moves + 8th Guide tile, zero hole — touch mode only) */
+    html[data-input-mode='touch'] .ac-dock-container {
       left: auto;
       right: max(12px, env(safe-area-inset-right));
       bottom: max(8px, env(safe-area-inset-bottom));
@@ -3623,7 +3760,7 @@
       max-width: 272px;
     }
 
-    .ac-move-ribbon {
+    html[data-input-mode='touch'] .ac-move-ribbon {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 4px;
@@ -3632,53 +3769,53 @@
       clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px);
     }
 
-    .ac-medallion {
+    html[data-input-mode='touch'] .ac-medallion {
       --cut: 5px;
       width: 100%;
       min-width: 0;
       height: 38px;
     }
 
-    .ac-medallion-codex {
+    html[data-input-mode='touch'] .ac-medallion-codex {
       display: block;
     }
 
-    .ac-medallion-inner {
+    html[data-input-mode='touch'] .ac-medallion-inner {
       padding: 2px 2px 1px;
       gap: 1px;
     }
 
-    .ac-medallion-key {
+    html[data-input-mode='touch'] .ac-medallion-key {
       top: 1.5px;
       left: 3.5px;
       font-size: 7.5px;
     }
 
-    .ac-medallion-pip {
+    html[data-input-mode='touch'] .ac-medallion-pip {
       top: 3px;
       right: 3.5px;
       width: 4.5px;
       height: 4.5px;
     }
 
-    .ac-medallion-icon {
+    html[data-input-mode='touch'] .ac-medallion-icon {
       width: 18px;
       height: 18px;
       margin-top: 1px;
     }
 
-    .ac-medallion-lock svg {
+    html[data-input-mode='touch'] .ac-medallion-lock svg {
       width: 15px;
       height: 15px;
     }
 
-    .ac-medallion-name {
+    html[data-input-mode='touch'] .ac-medallion-name {
       font-size: 7.2px;
       letter-spacing: 0.02em;
     }
 
     /* Right-Thumb Action Cluster cleanly stacked directly above the 4x2 Pad */
-    .ac-touch-actions {
+    html[data-input-mode='touch'] .ac-touch-actions {
       position: absolute;
       right: max(12px, env(safe-area-inset-right));
       bottom: calc(max(8px, env(safe-area-inset-bottom)) + 92px);
@@ -3707,8 +3844,8 @@
       padding: 0 10px;
     }
 
-    /* Contextual Prompt Pill sits cleanly in the wide open bottom-center gap */
-    .ac-prompt-wrap {
+    /* Contextual Prompt Pill sits cleanly in the wide open bottom-center gap in Touch mode */
+    html[data-input-mode='touch'] .ac-prompt-wrap {
       bottom: max(12px, env(safe-area-inset-bottom));
       left: 50%;
       width: auto;
@@ -3886,7 +4023,8 @@
       font-size: 10.5px;
     }
 
-    .ac-controls-hint {
+    html[data-input-mode='touch'] .ac-controls-hint,
+    html[data-input-mode='touch'] .ac-controls-sections {
       display: none;
     }
 
@@ -3938,16 +4076,32 @@
     }
   }
 
-  /* ---- NARROW MOBILE PORTRAIT "ROTATE TO LANDSCAPE" PROMPT (Active Play Only!) ---- */
+  /* ---- NARROW MOBILE PORTRAIT "ROTATE TO LANDSCAPE" PROMPT (Touch Active Play Only!) ---- */
   @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px),
          (orientation: portrait) and (max-width: 520px) {
-    .ac-rotate-overlay[data-active-play='true']:not(.is-dismissed) {
+    html[data-input-mode='touch'] .ac-rotate-overlay[data-active-play='true']:not(.is-dismissed) {
       display: flex;
     }
 
-    .ac-portrait-tip {
+    html[data-input-mode='touch'] .ac-portrait-tip {
       display: inline-flex;
     }
+  }
+
+  /* ---- SMART INPUT-MODE AUTO-HIDE (Desktop & Gamepad NEVER display touch overlays) ---- */
+  html[data-input-mode='desktop'] .ac-touch-controls,
+  html[data-input-mode='desktop'] .ac-joystick-pad,
+  html[data-input-mode='desktop'] .ac-touch-actions,
+  html[data-input-mode='desktop'] .ac-rotate-overlay,
+  html[data-input-mode='desktop'] .ac-portrait-tip,
+  html[data-input-mode='desktop'] .ac-medallion-codex,
+  html[data-input-mode='gamepad'] .ac-touch-controls,
+  html[data-input-mode='gamepad'] .ac-joystick-pad,
+  html[data-input-mode='gamepad'] .ac-touch-actions,
+  html[data-input-mode='gamepad'] .ac-rotate-overlay,
+  html[data-input-mode='gamepad'] .ac-portrait-tip,
+  html[data-input-mode='gamepad'] .ac-medallion-codex {
+    display: none !important;
   }
 }
 

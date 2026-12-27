@@ -39,6 +39,16 @@ const SHORT_NAMES = {
 
 const VAULT_MOVE_IDS = { kong: true, reverse: true, thief: true };
 
+const GAMEPAD_MOVE_KEYS = {
+  frontflip: 'X',
+  sideflip: 'LB',
+  kong: 'RB',
+  reverse: 'LB+RB',
+  gainer: 'Y',
+  cork: 'LT',
+  thief: 'RT'
+};
+
 const FALLBACK_LEVELS = [
   { index: 0, name: 'Chapter I: Sunlit Canopy Steps', subtitle: 'Moss-swallowed limestone stairs — Awaken the Seven Solar Shrines', theme: 'dawn' },
   { index: 1, name: 'Chapter II: Jade Cascade Viaducts', subtitle: 'Hanging ochre facades & red-iron trusses — Crumbling spans & twin waterfalls', theme: 'aqueduct' },
@@ -334,6 +344,7 @@ export class HUD {
     this._activeLoreInfo = null;
     this._cinemaLevelIdx = -1;
     this._lastState = null;
+    this._inputMode = 'desktop';
 
     // Independent multi-touch 360° virtual joystick state
     this._joyPointerId = null;
@@ -547,17 +558,17 @@ export class HUD {
                 '<span class="ac-tool-btn-inner">' +
                   '<span class="ac-tool-mode" data-ref="camModeTag">' + escapeHtml(t('hud.camTagChase')) + '</span>' +
                   '<span class="ac-tool-icon" data-ref="camIcon">' + camChaseSvg + '</span>' +
-                  '<span class="ac-tool-key ac-tool-key-wide">TAB</span>' +
+                  '<span class="ac-tool-key ac-tool-key-wide" data-ref="camKey">TAB</span>' +
                 '</span>' +
               '</button>' +
               '<button type="button" class="ac-tool-btn" data-action="eagle" data-i18n-title="hud.eagleBtnTitle" data-i18n-aria="hud.eagleBtnTitle" title="' + escapeHtml(t('hud.eagleBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.eagleBtnTitle')) + '" aria-pressed="false">' +
-                '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + eagleSvg + '</span><span class="ac-tool-key">E</span></span>' +
+                '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + eagleSvg + '</span><span class="ac-tool-key" data-ref="eagleKey">E</span></span>' +
               '</button>' +
               '<button type="button" class="ac-tool-btn" data-action="mute" data-i18n-title="hud.muteBtnTitle" data-i18n-aria="hud.muteBtnTitle" title="' + escapeHtml(t('hud.muteBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.muteBtnTitle')) + '" aria-pressed="false">' +
                 '<span class="ac-tool-btn-inner"><span class="ac-tool-icon" data-ref="muteIcon">' + soundOnSvg() + '</span><span class="ac-tool-key">M</span></span>' +
               '</button>' +
               '<button type="button" class="ac-tool-btn" data-action="pause" data-i18n-title="hud.pauseBtnTitle" data-i18n-aria="hud.pauseBtnTitle" title="' + escapeHtml(t('hud.pauseBtnTitle')) + '" aria-label="' + escapeHtml(t('hud.pauseBtnTitle')) + '">' +
-                '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + pauseCodexSvg() + '</span><span class="ac-tool-key">P</span></span>' +
+                '<span class="ac-tool-btn-inner"><span class="ac-tool-icon">' + pauseCodexSvg() + '</span><span class="ac-tool-key" data-ref="pauseKey">P</span></span>' +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -696,9 +707,11 @@ export class HUD {
               '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
               '<span><kbd class="ac-kbd">1–7</kbd><span data-i18n="controls.sevenMoves">' + escapeHtml(t('controls.sevenMoves')) + '</span></span>' +
               '<span><kbd class="ac-kbd">SHIFT / Q</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+              '<span><kbd class="ac-kbd">DRAG / WHEEL</kbd><span data-i18n="controls.orbitZoom">' + escapeHtml(t('controls.orbitZoom')) + '</span></span>' +
               '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
               '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
               '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
+              '<span class="ac-controls-gp-pill"><kbd class="ac-kbd ac-kbd-gp">XBOX / PS / DECK</kbd><span data-i18n="controls.titleGamepadHint">' + escapeHtml(t('controls.titleGamepadHint')) + '</span></span>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -764,16 +777,36 @@ export class HUD {
               codexHtml +
             '</div>' +
 
-            '<div class="ac-controls-hint">' +
-              '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">1–7</kbd><span data-i18n="controls.sevenMoves">' + escapeHtml(t('controls.sevenMoves')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">SHIFT / Q / V</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">M</kbd><span data-i18n="controls.mute">' + escapeHtml(t('controls.mute')) + '</span></span>' +
-              '<span><kbd class="ac-kbd">BACKSPACE</kbd><span data-i18n="controls.restart">' + escapeHtml(t('controls.restart')) + '</span></span>' +
+            '<div class="ac-controls-sections">' +
+              '<div class="ac-controls-section">' +
+                '<div class="ac-controls-section-title" data-i18n="controls.desktopHeading">' + escapeHtml(t('controls.desktopHeading')) + '</div>' +
+                '<div class="ac-controls-hint ac-controls-hint-modal">' +
+                  '<span><kbd class="ac-kbd">WASD</kbd><span data-i18n="controls.move3d">' + escapeHtml(t('controls.move3d')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">SPACE</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">1–7</kbd><span data-i18n="controls.sevenMoves">' + escapeHtml(t('controls.sevenMoves')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">SHIFT / Q / V</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">DRAG / WHEEL</kbd><span data-i18n="controls.orbitZoom">' + escapeHtml(t('controls.orbitZoom')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">TAB</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">E</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">M</kbd><span data-i18n="controls.mute">' + escapeHtml(t('controls.mute')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd">BACKSPACE</kbd><span data-i18n="controls.restart">' + escapeHtml(t('controls.restart')) + '</span></span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="ac-controls-section">' +
+                '<div class="ac-controls-section-title ac-controls-section-gp" data-i18n="controls.gamepadHeading">' + escapeHtml(t('controls.gamepadHeading')) + '</div>' +
+                '<div class="ac-controls-hint ac-controls-hint-modal">' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">L-STICK / D-PAD</kbd><span data-i18n="controls.gpMove">' + escapeHtml(t('controls.gpMove')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">R-STICK</kbd><span data-i18n="controls.gpOrbit">' + escapeHtml(t('controls.gpOrbit')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">A</kbd><span data-i18n="controls.jumpMantle">' + escapeHtml(t('controls.jumpMantle')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">B</kbd><span data-i18n="controls.smartVault">' + escapeHtml(t('controls.smartVault')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">X / LB / RB / LB+RB / Y / LT / RT</kbd><span data-i18n="controls.gpMoves">' + escapeHtml(t('controls.gpMoves')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">Y</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">L3 / BACK</kbd><span data-i18n="controls.eagleVision">' + escapeHtml(t('controls.eagleVision')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">R3</kbd><span data-i18n="controls.cameraToggle">' + escapeHtml(t('controls.cameraToggle')) + '</span></span>' +
+                  '<span><kbd class="ac-kbd ac-kbd-gp">START</kbd><span data-i18n="controls.gpPause">' + escapeHtml(t('controls.gpPause')) + '</span></span>' +
+                '</div>' +
+              '</div>' +
             '</div>' +
 
             '<div class="ac-seq-switch-bar">' +
@@ -907,10 +940,13 @@ export class HUD {
     this._el.cameraBtn = q('[data-action="camera"]');
     this._el.camIcon = q('[data-ref="camIcon"]');
     this._el.camModeTag = q('[data-ref="camModeTag"]');
+    this._el.camKey = q('[data-ref="camKey"]');
     this._el.eagleBtn = q('[data-action="eagle"]');
+    this._el.eagleKey = q('[data-ref="eagleKey"]');
     this._el.muteBtn = q('[data-action="mute"]');
     this._el.muteIcon = q('[data-ref="muteIcon"]');
     this._el.pauseBtn = q('[data-action="pause"]');
+    this._el.pauseKey = q('[data-ref="pauseKey"]');
 
     this._el.callout = q('[data-ref="callout"]');
     this._el.calloutTitle = q('[data-ref="calloutTitle"]');
@@ -1047,7 +1083,9 @@ export class HUD {
       const mvText = getMoveText(id);
       const shortName = mvText.shortName || SHORT_NAMES[id] || def.name || id;
       const moveDesc = mvText.description || def.description || def.creedTitle || '';
-      const keyRaw = def.key || String(i + 1);
+      const keyRaw = this._inputMode === 'gamepad'
+        ? (GAMEPAD_MOVE_KEYS[id] || def.key || String(i + 1))
+        : (def.key || String(i + 1));
 
       const med = this._medallions[id];
       if (med) {
@@ -1615,6 +1653,65 @@ export class HUD {
     }
   }
 
+  _syncInputModeLabels() {
+    if (!this._root) return;
+    const isGamepad = this._inputMode === 'gamepad';
+    const order = getMoveOrder();
+    for (let i = 0; i < order.length; i++) {
+      const id = order[i];
+      const med = this._medallions && this._medallions[id];
+      if (!med) continue;
+      const def = getMoveDef(id);
+      const mvText = getMoveText(id);
+      const shortName = mvText.shortName || SHORT_NAMES[id] || def.name || id;
+      const keyLabel = isGamepad
+        ? (GAMEPAD_MOVE_KEYS[id] || def.key || String(i + 1))
+        : (def.key || String(i + 1));
+      const keyEl = med.querySelector('.ac-medallion-key');
+      if (keyEl) {
+        keyEl.textContent = keyLabel;
+      }
+      if (!med.classList.contains('is-locked')) {
+        med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: keyLabel }));
+      }
+    }
+
+    if (this._el.camKey) {
+      this._el.camKey.textContent = isGamepad ? 'R3' : 'TAB';
+    }
+    if (this._el.eagleKey) {
+      this._el.eagleKey.textContent = isGamepad ? 'L3' : 'E';
+    }
+    if (this._el.pauseKey) {
+      this._el.pauseKey.textContent = isGamepad ? 'START' : 'P';
+      this._el.pauseKey.classList.toggle('ac-tool-key-wide', isGamepad);
+    }
+
+    if (this._activeTutorialMoveId && this._el.tutorialBanner && this._el.tutorialBanner.classList.contains('is-visible')) {
+      this._populateTutorialBanner(this._activeTutorialMoveId);
+    }
+  }
+
+  setInputMode(mode) {
+    const next = mode === 'gamepad' || mode === 'touch' ? mode : 'desktop';
+    const changed = next !== this._inputMode;
+    this._inputMode = next;
+    if (this._root) {
+      this._root.setAttribute('data-input-mode', next);
+    }
+    if (next !== 'touch') {
+      this._resetJoystick();
+    }
+    if (changed) {
+      this._syncInputModeLabels();
+      this._prev.promptKey = '';
+      if (this._lastState) {
+        this.update(this._lastState);
+      }
+    }
+    return this._inputMode;
+  }
+
   showScreen(name, data) {
     this._screen = name || 'title';
     if (data) this._lastState = data;
@@ -1724,7 +1821,9 @@ export class HUD {
     const shortName = mvText.shortName || SHORT_NAMES[moveId] || def.name || moveId;
     const creedTitle = mvText.creedTitle || def.creedTitle || '';
     const tip = mvText.tutorialTip || mvText.description || def.description || '';
-    const keyLabel = '[' + (def.key || '') + (def.altKey ? ' / ' + def.altKey : '') + ']';
+    const keyLabel = this._inputMode === 'gamepad'
+      ? ('[' + (GAMEPAD_MOVE_KEYS[moveId] || def.key || '') + ']')
+      : ('[' + (def.key || '') + (def.altKey ? ' / ' + def.altKey : '') + ']');
 
     if (this._el.tutorialIcon) {
       this._el.tutorialIcon.innerHTML = spriteSvg('getMoveIconSvg', moveId, fallbackMoveSvg);
@@ -2070,8 +2169,11 @@ export class HUD {
             med.setAttribute('title', t('hud.moveLockedTitle'));
             med.classList.remove('is-vault-ready');
           } else {
+            const keyLabel = this._inputMode === 'gamepad'
+              ? (GAMEPAD_MOVE_KEYS[id] || def.key || String(j + 1))
+              : (def.key || String(j + 1));
             med.removeAttribute('aria-disabled');
-            med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: def.key || String(j + 1) }));
+            med.setAttribute('aria-label', t('hud.moveAria', { name: shortName, key: keyLabel }));
             med.removeAttribute('title');
           }
         }
@@ -2145,22 +2247,23 @@ export class HUD {
     let promptMode = 'vault';
     let promptText = '';
 
+    const isGamepad = this._inputMode === 'gamepad';
     if (nearViewpoint) {
       promptMode = 'viewpoint';
       if (vpSynced) {
         promptKey = 'vp-leap';
         promptText = t('prompt.vpLeap');
       } else {
-        promptKey = 'vp-sync';
-        promptText = t('prompt.vpSync');
+        promptKey = isGamepad ? 'vp-sync-gp' : 'vp-sync';
+        promptText = isGamepad ? t('prompt.vpSyncGamepad') : t('prompt.vpSync');
       }
     } else if (!hidePrompt && hasNearVault) {
       const prefRaw = nearVaultObj && nearVaultObj.preferred
         ? (Array.isArray(nearVaultObj.preferred) ? nearVaultObj.preferred.join(',') : String(nearVaultObj.preferred))
         : '';
       promptMode = 'vault';
-      promptKey = 'vault-' + prefRaw.toLowerCase();
-      promptText = t('prompt.vaultReady');
+      promptKey = (isGamepad ? 'vault-gp-' : 'vault-') + prefRaw.toLowerCase();
+      promptText = isGamepad ? t('prompt.vaultReadyGamepad') : t('prompt.vaultReady');
     }
 
     if (promptKey !== prev.promptKey) {

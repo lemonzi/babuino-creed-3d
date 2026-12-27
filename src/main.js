@@ -75,7 +75,26 @@ let lastLoreTs = 0;
 let loreWhisperSeq = 0;
 const keysDown = Object.create(null);
 
-// Smooth left-mouse-drag camera orbit state
+// Dynamic input-mode auto-hide ('desktop' | 'gamepad' | 'touch')
+let inputMode = 'desktop';
+let lastTouchTs = 0;
+let lastMouseClientX = -1;
+let lastMouseClientY = -1;
+
+// Pre-allocated Standard W3C Gamepad API state (zero per-frame allocations)
+const GP_DEADZONE = 0.16;
+const GP_TRIGGER_THRESHOLD = 0.35;
+const GP_BTN_COUNT = 20;
+const gpPrevButtons = new Uint8Array(GP_BTN_COUNT);
+const gpCurrButtons = new Uint8Array(GP_BTN_COUNT);
+let gpActiveIndex = -1;
+let gpStickActive = false;
+let gpJumpHeld = false;
+let gpLbHoldTime = 0;
+let gpLbUsedAsShift = false;
+let gpMenuStickCooldown = 0;
+
+// Smooth left- or right-mouse-drag camera orbit state
 let isOrbitDragging = false;
 let orbitPointerId = null;
 let lastPointerX = 0;
@@ -88,6 +107,38 @@ function detectMobile() {
   const w = window.innerWidth || viewW || 1280;
   const h = window.innerHeight || viewH || 720;
   return !!(coarse || touch || Math.min(w, h) < 760);
+}
+
+function detectInitialInputMode() {
+  if (typeof window === 'undefined') return 'desktop';
+  const hasMM = typeof window.matchMedia === 'function';
+  const fine = hasMM && window.matchMedia('(pointer: fine)').matches;
+  const coarse = hasMM && window.matchMedia('(pointer: coarse)').matches;
+  if (fine && !coarse) return 'desktop';
+  if (coarse) return 'touch';
+  const touch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+  return touch && !fine ? 'touch' : 'desktop';
+}
+
+function setInputMode(mode) {
+  const next = mode === 'gamepad' || mode === 'touch' ? mode : 'desktop';
+  const changed = next !== inputMode;
+  inputMode = next;
+  if (typeof document !== 'undefined' && document.documentElement) {
+    if (document.documentElement.dataset.inputMode !== next) {
+      document.documentElement.dataset.inputMode = next;
+    }
+  }
+  if (hud && typeof hud.setInputMode === 'function') {
+    hud.setInputMode(next);
+  }
+  if (canvas) {
+    canvas.classList.toggle('is-playing-desktop', screenMode === 'playing' && next === 'desktop');
+    if (next !== 'desktop') {
+      canvas.classList.remove('is-orbiting');
+    }
+  }
+  return changed;
 }
 
 function syncDocumentTitle() {
@@ -156,6 +207,13 @@ function clearInputs() {
   }
   isOrbitDragging = false;
   orbitPointerId = null;
+  gpStickActive = false;
+  gpJumpHeld = false;
+  gpLbHoldTime = 0;
+  gpLbUsedAsShift = false;
+  if (canvas) {
+    canvas.classList.remove('is-orbiting');
+  }
   if (engine && typeof engine.setInput === 'function') {
     engine.setInput('forward', false);
     engine.setInput('back', false);
@@ -230,6 +288,12 @@ function setScreen(mode, data) {
       engine.setScreenMode(engineMode);
     } else {
       engine.screenMode = engineMode;
+    }
+  }
+  if (canvas) {
+    canvas.classList.toggle('is-playing-desktop', mode === 'playing' && inputMode === 'desktop');
+    if (mode !== 'playing') {
+      canvas.classList.remove('is-orbiting');
     }
   }
   if (hud && typeof hud.showScreen === 'function') {
@@ -685,6 +749,8 @@ function onKeyDown(e) {
   const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+  setInputMode('desktop');
+
   const code = e.code || '';
   if (SCROLL_BLOCK_CODES.has(code)) {
     e.preventDefault();
@@ -838,15 +904,27 @@ function onKeyUp(e) {
 function bindPointerOrbit() {
   if (!canvas) return;
 
+  // Suppress native right-click menu on canvas so Right-Drag 3D orbit feels native
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
   canvas.addEventListener('pointerdown', (e) => {
     unlockAudio();
-    if (screenMode !== 'playing') return;
-    if (e.button !== 0) return;
     if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'mouse') {
+      setInputMode('desktop');
+    }
+    if (screenMode !== 'playing') return;
+    if (e.button !== 0 && e.button !== 2) return;
+    if (e.button === 2) {
+      e.preventDefault();
+    }
     isOrbitDragging = true;
     orbitPointerId = e.pointerId;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
+    canvas.classList.add('is-orbiting');
     if (typeof canvas.setPointerCapture === 'function') {
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -872,10 +950,375 @@ function bindPointerOrbit() {
     if (orbitPointerId !== null && e.pointerId !== orbitPointerId) return;
     isOrbitDragging = false;
     orbitPointerId = null;
+    canvas.classList.remove('is-orbiting');
   };
 
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+
+  // Smooth Mouse Wheel camera distance zoom (0.75x .. 1.35x)
+  canvas.addEventListener('wheel', (e) => {
+    if (screenMode !== 'playing' || !engine) return;
+    e.preventDefault();
+    setInputMode('desktop');
+    if (typeof engine.addCameraZoom === 'function') {
+      const raw = Number(e.deltaY) || 0;
+      if (raw !== 0) {
+        const step = Math.sign(raw) * Math.min(1, Math.abs(raw) / 100) * 0.08;
+        engine.addCameraZoom(step);
+      }
+    }
+  }, { passive: false });
+}
+
+function bindInputModeListeners() {
+  if (typeof window === 'undefined') return;
+
+  window.addEventListener('touchstart', () => {
+    lastTouchTs = performance.now();
+    setInputMode('touch');
+  }, { passive: true, capture: true });
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      lastTouchTs = performance.now();
+      setInputMode('touch');
+    } else if (e.pointerType === 'mouse') {
+      setInputMode('desktop');
+    }
+  }, { passive: true, capture: true });
+
+  const onMouseActivity = (clientX, clientY, moveX, moveY) => {
+    const now = performance.now();
+    if (now - lastTouchTs < 450) return;
+    const moved =
+      (moveX && Math.abs(moveX) > 0) ||
+      (moveY && Math.abs(moveY) > 0) ||
+      (lastMouseClientX >= 0 && Math.hypot(clientX - lastMouseClientX, clientY - lastMouseClientY) > 3);
+    lastMouseClientX = clientX;
+    lastMouseClientY = clientY;
+    if (moved) {
+      setInputMode('desktop');
+    }
+  };
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') {
+      onMouseActivity(e.clientX, e.clientY, e.movementX, e.movementY);
+    }
+  }, { passive: true });
+
+  window.addEventListener('mousemove', (e) => {
+    onMouseActivity(e.clientX, e.clientY, e.movementX, e.movementY);
+  }, { passive: true });
+
+  window.addEventListener('gamepadconnected', (e) => {
+    gpActiveIndex = e && e.gamepad && typeof e.gamepad.index === 'number' ? e.gamepad.index : 0;
+    setInputMode('gamepad');
+    if (hud && typeof hud.showCallout === 'function') {
+      hud.showCallout(
+        t('callout.gamepadConnectedTitle'),
+        t('callout.gamepadConnectedSub'),
+        'cyan'
+      );
+    }
+  });
+
+  window.addEventListener('gamepaddisconnected', (e) => {
+    const disconnectedIdx = e && e.gamepad ? e.gamepad.index : -1;
+    let replacementIdx = -1;
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+      const pads = navigator.getGamepads();
+      if (pads) {
+        for (let i = 0; i < pads.length; i++) {
+          const pad = pads[i];
+          if (pad && pad.connected !== false && pad.index !== disconnectedIdx) {
+            replacementIdx = pad.index;
+            break;
+          }
+        }
+      }
+    }
+    gpActiveIndex = replacementIdx;
+    if (replacementIdx === -1) {
+      if (gpStickActive && engine && typeof engine.setJoystick === 'function') {
+        gpStickActive = false;
+        engine.setJoystick(0, 0);
+      }
+      if (gpJumpHeld && engine && typeof engine.setInput === 'function') {
+        gpJumpHeld = false;
+        engine.setInput('jump', false);
+      }
+      for (let i = 0; i < GP_BTN_COUNT; i++) {
+        gpPrevButtons[i] = 0;
+        gpCurrButtons[i] = 0;
+      }
+      if (inputMode === 'gamepad') {
+        setInputMode(detectInitialInputMode());
+      }
+    }
+  });
+}
+
+function pickActiveGamepad() {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+    return null;
+  }
+  const pads = navigator.getGamepads();
+  if (!pads || !pads.length) return null;
+
+  if (gpActiveIndex >= 0 && gpActiveIndex < pads.length) {
+    const preferred = pads[gpActiveIndex];
+    if (preferred && preferred.connected !== false) {
+      return preferred;
+    }
+  }
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i];
+    if (p && p.connected !== false) {
+      gpActiveIndex = i;
+      return p;
+    }
+  }
+  return null;
+}
+
+function pollGamepad(dt) {
+  const gp = pickActiveGamepad();
+  if (!gp) {
+    if (gpStickActive && engine && typeof engine.setJoystick === 'function') {
+      gpStickActive = false;
+      engine.setJoystick(0, 0);
+    }
+    if (gpJumpHeld && engine && typeof engine.setInput === 'function') {
+      gpJumpHeld = false;
+      engine.setInput('jump', false);
+    }
+    return;
+  }
+
+  const btns = gp.buttons;
+  const btnLen = btns ? Math.min(btns.length, GP_BTN_COUNT) : 0;
+  let anyBtn = false;
+  for (let i = 0; i < GP_BTN_COUNT; i++) {
+    let pressed = 0;
+    if (i < btnLen) {
+      const b = btns[i];
+      if (b) {
+        if (i === 6 || i === 7) {
+          pressed = (b.value > GP_TRIGGER_THRESHOLD || b.pressed) ? 1 : 0;
+        } else {
+          pressed = (b.pressed || b.value > 0.5) ? 1 : 0;
+        }
+      }
+    }
+    gpCurrButtons[i] = pressed;
+    if (pressed) anyBtn = true;
+  }
+
+  // Left Stick (axes 0, 1) with radial deadzone 0.16 + D-Pad (buttons 12..15)
+  const axes = gp.axes;
+  const ax0 = axes && axes.length > 0 ? (Number(axes[0]) || 0) : 0;
+  const ax1 = axes && axes.length > 1 ? (Number(axes[1]) || 0) : 0;
+  const lMag = Math.hypot(ax0, ax1);
+  let lx = 0;
+  let ly = 0;
+  if (lMag > GP_DEADZONE) {
+    const lScale = Math.min(1, (lMag - GP_DEADZONE) / (1 - GP_DEADZONE)) / lMag;
+    lx = ax0 * lScale;
+    ly = ax1 * lScale;
+  }
+  if (gpCurrButtons[12]) ly = -1;
+  else if (gpCurrButtons[13]) ly = 1;
+  if (gpCurrButtons[14]) lx = -1;
+  else if (gpCurrButtons[15]) lx = 1;
+
+  // Right Stick (axes 2, 3) with radial deadzone 0.16
+  const rxRaw = axes && axes.length > 2 ? (Number(axes[2]) || 0) : 0;
+  const ryRaw = axes && axes.length > 3 ? (Number(axes[3]) || 0) : 0;
+  const rMag = Math.hypot(rxRaw, ryRaw);
+  let rx = 0;
+  let ry = 0;
+  if (rMag > GP_DEADZONE) {
+    const rScale = Math.min(1, (rMag - GP_DEADZONE) / (1 - GP_DEADZONE)) / rMag;
+    rx = rxRaw * rScale;
+    ry = ryRaw * rScale;
+  }
+
+  if (anyBtn || lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0) {
+    setInputMode('gamepad');
+    unlockAudio();
+  }
+
+  if (gpMenuStickCooldown > 0) {
+    gpMenuStickCooldown = Math.max(0, gpMenuStickCooldown - dt);
+  }
+
+  // Edge-triggered button helpers (inline, zero allocations)
+  const jp0 = gpCurrButtons[0] === 1 && gpPrevButtons[0] === 0; // A / Cross
+  const jr0 = gpCurrButtons[0] === 0 && gpPrevButtons[0] === 1;
+  const jp1 = gpCurrButtons[1] === 1 && gpPrevButtons[1] === 0; // B / Circle
+  const jp2 = gpCurrButtons[2] === 1 && gpPrevButtons[2] === 0; // X / Square
+  const jp3 = gpCurrButtons[3] === 1 && gpPrevButtons[3] === 0; // Y / Triangle
+  const jp4 = gpCurrButtons[4] === 1 && gpPrevButtons[4] === 0; // LB / L1
+  const jr4 = gpCurrButtons[4] === 0 && gpPrevButtons[4] === 1;
+  const h4 = gpCurrButtons[4] === 1;
+  const jp5 = gpCurrButtons[5] === 1 && gpPrevButtons[5] === 0; // RB / R1
+  const jp6 = gpCurrButtons[6] === 1 && gpPrevButtons[6] === 0; // LT / L2
+  const jp7 = gpCurrButtons[7] === 1 && gpPrevButtons[7] === 0; // RT / R2
+  const jp8 = gpCurrButtons[8] === 1 && gpPrevButtons[8] === 0; // Select / Back
+  const jp9 = gpCurrButtons[9] === 1 && gpPrevButtons[9] === 0; // Start / Options
+  const jp10 = gpCurrButtons[10] === 1 && gpPrevButtons[10] === 0; // L3
+  const jp11 = gpCurrButtons[11] === 1 && gpPrevButtons[11] === 0; // R3
+  const jp14 = gpCurrButtons[14] === 1 && gpPrevButtons[14] === 0; // D-Pad Left
+  const jp15 = gpCurrButtons[15] === 1 && gpPrevButtons[15] === 0; // D-Pad Right
+
+  if (screenMode === 'title') {
+    const navLeft = jp14 || jp4 || (lx < -0.55 && gpMenuStickCooldown <= 0);
+    const navRight = jp15 || jp5 || (lx > 0.55 && gpMenuStickCooldown <= 0);
+    if ((navLeft || navRight) && LEVELS.length > 0) {
+      gpMenuStickCooldown = 0.24;
+      const delta = navRight ? 1 : -1;
+      const nextIdx = (selectedLevel + delta + LEVELS.length) % LEVELS.length;
+      const st = loadLevel(nextIdx, true);
+      setScreen('title', st);
+    } else if (jp0 || jp9) {
+      openBriefing(selectedLevel);
+    }
+  } else if (screenMode === 'briefing') {
+    if (jp0 || jp9) {
+      beginMemory();
+    } else if (jp1) {
+      setScreen('title');
+    }
+  } else if (screenMode === 'pause') {
+    if (jp0 || jp9 || jp1) {
+      setScreen('playing');
+    } else if (jp3) {
+      startGame(selectedLevel);
+    }
+  } else if (screenMode === 'complete') {
+    if (jp0) {
+      if (selectedLevel + 1 < LEVELS.length) {
+        openBriefing(selectedLevel + 1);
+      } else {
+        startGame(selectedLevel);
+      }
+    } else if (jp2) {
+      startGame(selectedLevel);
+    } else if (jp1) {
+      setScreen('title');
+    }
+  } else if (screenMode === 'playing' && engine) {
+    if (jp9) {
+      setScreen('pause');
+    } else {
+      // 3D movement via Left Stick + D-Pad (never fights keyboard when stick is idle)
+      if (lx !== 0 || ly !== 0) {
+        gpStickActive = true;
+        if (typeof engine.setJoystick === 'function') {
+          engine.setJoystick(lx, ly);
+        }
+      } else if (gpStickActive) {
+        gpStickActive = false;
+        if (typeof engine.setJoystick === 'function') {
+          engine.setJoystick(0, 0);
+        }
+      }
+
+      // Smooth 3D Camera Orbit via Right Stick
+      if ((rx !== 0 || ry !== 0) && typeof engine.addCameraOrbit === 'function') {
+        engine.addCameraOrbit(rx * dt * 165, ry * dt * 115);
+      }
+
+      // Canopy Sight (Select/Back or L3)
+      if ((jp8 || jp10) && typeof engine.toggleEagleVision === 'function') {
+        engine.toggleEagleVision();
+      }
+
+      // Toggle 3D Chase <-> Side Camera (R3)
+      if (jp11 && typeof engine.toggleCameraMode === 'function') {
+        engine.toggleCameraMode();
+      }
+
+      // Jump / Ledge Mantle / Wall-Kick (A / Cross held for variable jump)
+      if (jp0 && typeof engine.setInput === 'function') {
+        gpJumpHeld = true;
+        engine.setInput('jump', true);
+      } else if (jr0 && gpJumpHeld && typeof engine.setInput === 'function') {
+        gpJumpHeld = false;
+        engine.setInput('jump', false);
+      }
+
+      // Smart Vault (B / Circle)
+      if (jp1 && typeof engine.triggerSmartVault === 'function') {
+        engine.triggerSmartVault();
+      }
+
+      // LB / L1 acts as Side Flip on tap AND trick shift while held
+      if (jp4) {
+        gpLbUsedAsShift = false;
+        gpLbHoldTime = 0;
+      }
+      if (h4) {
+        gpLbHoldTime += dt;
+      }
+
+      // X / Square: Front Flip (or Side Flip if LB held)
+      if (jp2 && typeof engine.triggerMove === 'function') {
+        if (h4) {
+          gpLbUsedAsShift = true;
+          engine.triggerMove('sideflip');
+        } else {
+          engine.triggerMove('frontflip');
+        }
+      }
+
+      // RB / R1: Kong (or Reverse if LB held)
+      if (jp5 && typeof engine.triggerMove === 'function') {
+        if (h4) {
+          gpLbUsedAsShift = true;
+          engine.triggerMove('reverse');
+        } else {
+          engine.triggerMove('kong');
+        }
+      }
+
+      // Y / Triangle: Summit Call when nearViewpoint, else Gainer (or Reverse if LB held)
+      if (jp3) {
+        if (h4) {
+          gpLbUsedAsShift = true;
+          if (typeof engine.triggerMove === 'function') engine.triggerMove('reverse');
+        } else {
+          const nearVp = !!(engine.nearViewpoint || (engine.player && engine.player.nearViewpoint));
+          if (nearVp && typeof engine.triggerSynchronize === 'function') {
+            engine.triggerSynchronize();
+          } else if (typeof engine.triggerMove === 'function') {
+            engine.triggerMove('gainer');
+          }
+        }
+      }
+
+      // LT / L2 (> 0.35): Cork
+      if (jp6 && typeof engine.triggerMove === 'function') {
+        engine.triggerMove('cork');
+      }
+
+      // RT / R2 (> 0.35): Thief
+      if (jp7 && typeof engine.triggerMove === 'function') {
+        engine.triggerMove('thief');
+      }
+
+      // LB / L1 tap release -> Side Flip (when not used as trick shift)
+      if (jr4 && !gpLbUsedAsShift && gpLbHoldTime < 0.35 && typeof engine.triggerMove === 'function') {
+        engine.triggerMove('sideflip');
+      }
+    }
+  }
+
+  for (let i = 0; i < GP_BTN_COUNT; i++) {
+    gpPrevButtons[i] = gpCurrButtons[i];
+  }
 }
 
 function applyCamera(state, time) {
@@ -930,6 +1373,9 @@ function tick(ts) {
   lastTs = ts;
   const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
   animTime += dt;
+
+  // Poll Standard W3C Gamepad API smoothly every frame (zero allocations)
+  pollGamepad(dt);
 
   // Step physics & camera state when playing (and keep idle/title animations alive)
   if (engine && typeof engine.update === 'function') {
@@ -1347,6 +1793,8 @@ function init() {
     });
 
     handleResize();
+    setInputMode(detectInitialInputMode());
+    bindInputModeListeners();
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', () => {
       handleResize();
@@ -1387,6 +1835,11 @@ function init() {
       openBriefing: (idx) => openBriefing(typeof idx === 'number' ? idx : selectedLevel),
       beginMemory: () => beginMemory(),
       setUnlockAll: (val) => setUnlockAll(val),
+      getInputMode: () => inputMode,
+      setInputMode: (mode) => setInputMode(mode),
+      pollGamepad: (dt = 1 / 60) => pollGamepad(dt),
+      addCameraZoom: (d) => (engine && typeof engine.addCameraZoom === 'function' ? engine.addCameraZoom(d) : 1),
+      setCameraZoom: (m) => (engine && typeof engine.setCameraZoom === 'function' ? engine.setCameraZoom(m) : 1),
       isMobile,
       engine,
       baboon,

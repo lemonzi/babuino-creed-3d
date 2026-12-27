@@ -718,24 +718,83 @@ await test('i18n.js supports EN/CA/ES with key parity, zero emojis, zero AC jarg
   setLang('en');
 });
 
-// 19. Build outputs & Network-First SW v4 verification (if built)
+// 19. Desktop Camera Zoom clamp [0.75, 1.35] & dynamic distance scaling
+await test('Engine3D setCameraZoom/addCameraZoom clamps [0.75, 1.35] and scales Chase & Side camera distance', () => {
+  const engine = new Engine3D({ onEvent: () => {} });
+  engine.loadLevel(0);
+  for (let i = 0; i < 12; i++) engine.update(1 / 60);
+  const baseZ = engine.getState().camera.pos.z;
+
+  assert.equal(engine.setCameraZoom(0.4), 0.75, 'Zoom must clamp at 0.75 min');
+  for (let i = 0; i < 45; i++) engine.update(1 / 60);
+  const nearZ = engine.getState().camera.pos.z;
+  assert.ok(nearZ < baseZ - 1.0, `Expected closer chase camera at 0.75x (baseZ=${baseZ}, nearZ=${nearZ})`);
+
+  assert.equal(engine.setCameraZoom(2.5), 1.35, 'Zoom must clamp at 1.35 max');
+  for (let i = 0; i < 60; i++) engine.update(1 / 60);
+  const farZ = engine.getState().camera.pos.z;
+  assert.ok(farZ > baseZ + 1.5, `Expected farther chase camera at 1.35x (baseZ=${baseZ}, farZ=${farZ})`);
+
+  assert.equal(engine.addCameraZoom(-0.35), 1.0, 'addCameraZoom(-0.35) should return to 1.0');
+  assert.equal(engine.getState().camera.zoom, 1.0);
+});
+
+// 20. Dynamic Input-Mode Auto-Hide, W3C Gamepad API & Enhanced Mouse handlers
+await test('Input-mode auto-hide, W3C Gamepad API & Mouse Left/Right-Drag + Wheel handlers are wired across src/*', () => {
+  const mainSrc = fs.readFileSync(path.join(SRC_DIR, 'main.js'), 'utf8');
+  const hudSrc = fs.readFileSync(path.join(SRC_DIR, 'hud.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8');
+
+  // Input-mode auto-hide on html[data-input-mode]
+  assert.ok(mainSrc.includes('dataset.inputMode'), 'main.js missing documentElement.dataset.inputMode');
+  assert.ok(mainSrc.includes('detectInitialInputMode'), 'main.js missing detectInitialInputMode');
+  assert.ok(mainSrc.includes('bindInputModeListeners'), 'main.js missing bindInputModeListeners');
+  assert.ok(cssSrc.includes("html[data-input-mode='touch'] .ac-touch-controls"), 'styles.css missing touch-gated .ac-touch-controls');
+  assert.ok(cssSrc.includes("html[data-input-mode='desktop'] .ac-joystick-pad"), 'styles.css missing desktop auto-hide for .ac-joystick-pad');
+  assert.ok(cssSrc.includes("html[data-input-mode='gamepad'] .ac-touch-actions"), 'styles.css missing gamepad auto-hide for .ac-touch-actions');
+
+  // Standard W3C Gamepad API + menu + 7-move keycap swap
+  assert.ok(mainSrc.includes('navigator.getGamepads'), 'main.js missing navigator.getGamepads polling');
+  assert.ok(mainSrc.includes('gamepadconnected'), 'main.js missing gamepadconnected listener');
+  assert.ok(mainSrc.includes('GP_DEADZONE = 0.16'), 'main.js missing 0.16 stick deadzone');
+  assert.ok(hudSrc.includes('GAMEPAD_MOVE_KEYS'), 'hud.js missing GAMEPAD_MOVE_KEYS mapping');
+  assert.ok(hudSrc.includes("reverse: 'LB+RB'"), 'hud.js missing LB+RB gamepad keycap');
+  assert.ok(hudSrc.includes('setInputMode(mode)'), 'hud.js missing setInputMode()');
+
+  // Enhanced desktop mouse Left/Right-Drag + contextmenu + wheel zoom
+  assert.ok(mainSrc.includes("'contextmenu'"), 'main.js missing canvas contextmenu suppression');
+  assert.ok(mainSrc.includes('e.button !== 0 && e.button !== 2'), 'main.js missing Left + Right drag orbit');
+  assert.ok(mainSrc.includes("'wheel'"), 'main.js missing mouse wheel camera zoom listener');
+
+  // Localized gamepad connected callout across EN / CA / ES
+  for (const lang of ['en', 'ca', 'es']) {
+    setLang(lang);
+    assert.ok(t('callout.gamepadConnectedTitle').length > 4, `Missing gamepadConnectedTitle in ${lang}`);
+    assert.ok(t('controls.gamepadHeading').length > 4, `Missing gamepadHeading in ${lang}`);
+  }
+  setLang('en');
+});
+
+// 21. Build outputs & Network-First SW v5 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v4 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v5 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v4'), 'sw.js missing babuino-3d-v4 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v5'), 'sw.js missing babuino-3d-v5 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=21'), 'sw.js missing ./assets/bundle.js?v=21');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=20'), 'index.html missing ./assets/styles.css?v=20');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=20'), 'index.html missing ./assets/bundle.js?v=20');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=21'), 'index.html missing ./assets/styles.css?v=21');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=21'), 'index.html missing ./assets/bundle.js?v=21');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');
     assert.ok(bundleJs.length > 50_000, 'assets/bundle.js suspiciously small');
     assert.ok(bundleJs.includes('BC3D'), 'assets/bundle.js missing BC3D handle');
     assert.ok(bundleJs.includes('CANOPY RUNNER: BABUINO'), 'assets/bundle.js missing new original title');
+    assert.ok(bundleJs.includes('GAMEPAD CONNECTED'), 'assets/bundle.js missing Gamepad Connected callout');
 
     const distHtml = fs.readFileSync(DIST_HTML, 'utf8');
     assert.ok(distHtml.includes('viewport-fit=cover'), 'dist HTML missing viewport-fit=cover');

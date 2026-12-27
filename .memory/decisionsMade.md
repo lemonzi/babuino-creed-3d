@@ -31,3 +31,9 @@
 ## 2026-12-27 — Original Identity, Post-Apocalyptic Girona Layer & Balanced 7-Move Mobile Grid
 - **Decision**: Rebrand to **Canopy Runner: Babuino — Ruins of the Four Rivers** (EN/CA/ES) with an Obsidian Jungle Stone + Sun-Gold (`#f0b84b`) + Jade-Turquoise (`#2ee6a6`) + Terracotta (`#e85d3f`) UI palette, subtle Girona architectural/lore hints, and a 7-move parkour roster (`1–7`, `backflip` removed). On Desktop, render a centered 7-medallion ribbon (`.ac-medallion-codex { display: none }`); on Mobile `4×2` grids, reveal `.ac-medallion-codex` as the 8th balanced `GUIDE` tile so there is zero empty orphan gap.
 
+## 2026-12-27 — Dynamic Input-Mode Auto-Hide, Zero-Alloc W3C Gamepad API & Mouse Wheel Zoom (`babuino-3d-v5`)
+- **Decision**: Drive all touch-control and rotate-overlay visibility from `html[data-input-mode="touch" | "desktop" | "gamepad"]` rather than viewport-width breakpoints (`max-width: 860px`), switching live on `keydown`, mouse `pointerdown`/`mousemove`, `touchstart`, and Gamepad activity.
+- **Rationale**: Narrow desktop browser windows (`760×700`) and touchscreen laptops using keyboard/mouse/gamepad should never be cluttered by virtual touch joysticks or portrait-rotate overlays, while real touch input immediately reveals the full handheld pad.
+- **Gamepad LB Tap vs Shift**: Track `gpLbUsedAsShift` and `gpLbHoldTime` in pre-allocated module state (zero per-frame allocations in `pollGamepad(dt)`) so tapping `LB` fires `Side Flip` on release while holding `LB + RB` (or `LB + Y`) cleanly fires `Reverse` without double-triggering `Side Flip`.
+- **Desktop Camera Zoom**: Add clamped `[0.75, 1.35]` `setCameraZoom`/`addCameraZoom` in `Engine3D` driven by canvas `wheel` (`passive: false`), paired with Left-Drag and Right-Drag orbit (`contextmenu` suppressed).
+

@@ -5,21 +5,21 @@
 
 ## Architecture & Module Map
 - `package.json` — `"type": "module"`, dependencies: `three`, `esbuild`.
-- `index.html` — GitHub Pages entry point (`viewport-fit=cover`, original Sun-Spiral inline SVG favicon, `#0a1210` dark inline base, loads `./assets/styles.css?v=20` and `./assets/bundle.js?v=20`).
+- `index.html` — GitHub Pages entry point (`viewport-fit=cover`, original Sun-Spiral inline SVG favicon, `#0a1210` dark inline base, loads `./assets/styles.css?v=21` and `./assets/bundle.js?v=21`).
 - `src/config.js` — Exports `CFG` (3D meter physics, `GRAVITY: 32`, `PLAYER_RADIUS: 0.38`, `HAZARD_SHRINK: 0.24`, `VICTORY_SALUTE_DURATION: 2.2`, `CRUMBLE_SHAKE_TIME: 0.6`), `MOVE_ORDER` (7 moves, zero `backflip`), `MOVES` (1–7 / Z,X,K,R,G,C,T specs & trail colors), `KEY_TO_MOVE`, and `PALETTES` (`dawn`, `aqueduct`, `sanctum`, `eagleVision`).
-- `src/i18n.js` — Zero-dependency, zero-emoji ES Module exporting `I18N`, `t`, `getLang`, `setLang`, `onLangChange`, `getMoveText`, `getLevelText`, `getLoreWhisper` for English (`en`), Catalan (`ca`), and Spanish (`es`) with `Canopy Runner: Babuino — Ruins of the Four Rivers` 3-Act Girona lore.
+- `src/i18n.js` — Zero-dependency, zero-emoji ES Module exporting `I18N`, `t`, `getLang`, `setLang`, `onLangChange`, `getMoveText`, `getLevelText`, `getLoreWhisper` for English (`en`), Catalan (`ca`), and Spanish (`es`) with `Canopy Runner: Babuino — Ruins of the Four Rivers` 3-Act Girona lore plus Desktop Mouse & Gamepad controls/prompts.
 - `src/levels.js` — Exports `LEVELS` (3 chapters with `shrines`, `crumblePlatforms`, `lintels`, `loreKey`), `cloneLevel(idx)`, and `validateLevels()` (0 `backflip`, flush placement, low lintel check, `reachableStd === false && reachableParkour === true`).
 - `src/baboon3d.js` — `BaboonRig3D({ isMobile })`: original Sun-Runner baboon (terracotta brow-band, jade-beaded harness + Sun-Spiral medallion, Verlet traveler scarf + twin ribbons), `isMobile` Lambert fast-path + ground contact shadow disc, multi-stage falling, rewind shimmer, and heroic `victory_salute`.
 - `src/sprites.js` — `BaboonSprites`: crisp zero-emoji inline SVGs for the 7 moves, original Golden Sun-Spiral & Baboon Silhouette Crest, Sun-Jade Talisman, Canopy Sight, and camera icons.
 - `src/world3d.js` — `World3D(scene, { isMobile })`: zero `ShaderMaterial`s (`CanvasTexture` Sky Dome & God Rays), `isMobile` Lambert fast-path, crumbling slabs, carved cutaway lintels, Solar Shrines, subtle post-apocalyptic Girona vista (*Cases de l'Onyar*, *Pont Eiffel* crimson iron lattice, Cathedral steps/bell-tower, mossy *La Lleona* column), and Emerald Moss & Hibiscus landing bed.
 - `src/vfx3d.js` — `VFX3D`: 3D motion trails, scarlet-and-gold macaws, jade-gold Canopy Sight spirit rings, `emitUnlockWave`, `emitDesyncShards`, `emitFallWind`.
-- `src/engine3d.js` — `Engine3D`: 60Hz sub-stepped 3D physics, 7 moves, lane-aware `sideflip`, mid-air steering + landing assist, auto-ledge mantle, progressive Shrine unlock + `setUnlockAll(bool)`, crumbling slabs, shrunk hazard hurtboxes, `fallTime`/`fallSeverity`, `desyncTimer`, and 2.2s `victory_salute` hero-orbit.
+- `src/engine3d.js` — `Engine3D`: 60Hz sub-stepped 3D physics, 7 moves, lane-aware `sideflip`, mid-air steering + landing assist, auto-ledge mantle, progressive Shrine unlock + `setUnlockAll(bool)`, crumbling slabs, shrunk hazard hurtboxes, `fallTime`/`fallSeverity`, `desyncTimer`, 2.2s `victory_salute` hero-orbit, and clamped `[0.75, 1.35]` `setCameraZoom`/`addCameraZoom`.
 - `src/audio.js` — `AudioEngine`: procedural Web Audio synthesis including `playUnlock`, `playVictoryChord`, `playLoreWhisper`, `playCrumble`.
-- `src/hud.js` & `src/styles.css` — Original Obsidian Jungle Stone + Sun-Gold + Jade + Terracotta UI, 7-move ribbon (+ balanced 8th `GUIDE` tile on mobile 4×2), Chapter Briefing overlay, non-blocking Solar Shrine Tutorial Banner, Sun-Stone Inscription whispers, Free-Run toggle in Sun-Stone Guide (`P`), cinematic letterbox + Epilogue Quote, Chapter Complete / Act III Finale Epilogue, and `#ac-diag-bar` recovery bar.
-- `src/main.js` — Pixel/Android-hardened Three.js WebGL bootstrapper (`isMobile` fast-path + `NoToneMapping` + `shadowMap.enabled = false`), `Q` Smart Vault alias, Chapter Briefing flow, global error/context-lost diagnostic recovery bar, and `window.BC3D` QA handle.
-- `sw.js` — Network-First PWA Service Worker (`CACHE_NAME = 'babuino-3d-v4'`) with offline fallback.
+- `src/hud.js` & `src/styles.css` — Original Obsidian Jungle Stone + Sun-Gold + Jade + Terracotta UI, `html[data-input-mode]` auto-hide for touch controls & rotate overlay, dynamic Gamepad (`X`, `LB`, `RB`, `LB+RB`, `Y`, `LT`, `RT`) ↔ Keyboard (`1`–`7`) medallion keycap swapping, localized Keyboard+Mouse & Gamepad sections in Sun-Stone Guide (`P`), compact `<=900px` top bar, Chapter Briefing, Solar Shrine Tutorial Banner, Sun-Stone Inscriptions, Free-Run toggle, cinematic letterbox, and `#ac-diag-bar` recovery bar.
+- `src/main.js` — Pixel/Android-hardened Three.js WebGL bootstrapper (`isMobile` fast-path + `NoToneMapping` + `shadowMap.enabled = false`), dynamic `dataset.inputMode` auto-hide, zero-allocation Standard W3C Gamepad API polling + menu navigation, Left/Right-Drag camera orbit + Wheel zoom, `Q` Smart Vault alias, Chapter Briefing flow, global error/context-lost diagnostic recovery bar, and `window.BC3D` QA handle.
+- `sw.js` — Network-First PWA Service Worker (`CACHE_NAME = 'babuino-3d-v5'`) with offline fallback.
 - `scripts/build.js` — `esbuild` bundler producing `assets/bundle.js`, `assets/styles.css`, and 100% offline `dist/babuino-creed-3d.html`.
-- `tests/verify.mjs` — Automated 18-test Node verification suite (including zero `backflip`, zero `ShaderMaterial`, progressive shrines, crumbling slabs, shrunk hazard boxes, fall severity, victory salute, EN/CA/ES parity, and Network-First SW v4).
+- `tests/verify.mjs` — Automated 20-test Node verification suite (including zero `backflip`, zero `ShaderMaterial`, progressive shrines, crumbling slabs, shrunk hazard boxes, fall severity, victory salute, EN/CA/ES parity, camera zoom clamp, input-mode auto-hide + Gamepad API + mouse handlers, and Network-First SW v5).
 - `assets/bundle.js` & `assets/styles.css` — Built GitHub Pages static bundle (committed on `main`).
 - `dist/babuino-creed-3d.html` — 100% offline single-file HTML build (generated by `scripts/build.js`, gitignored via `dist/`).
 
@@ -32,7 +32,7 @@
   ```bash
   node scripts/build.js
   ```
-- Run 18-check automated Node verification suite:
+- Run 20-check automated Node verification suite:
   ```bash
   node tests/verify.mjs
   ```
