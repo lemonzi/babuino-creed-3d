@@ -2,13 +2,15 @@
  * Creed of the Canopy 3D: Babuino — Sculptural Stylized-PBR 3D Baboon Assassin & Procedural Animator
  *
  * Exports:
- *   - BaboonRig3D: Articulated ~1.85m tall 3D Baboon Assassin (feet at local y=0, facing -Z),
- *     featuring custom sculpted anatomy, elongated baboon muzzle, glowing amber/cyan eyes,
- *     layered 3D shoulder mane, custom pointed Eagle-Beak ivory hood with crimson inner lining
- *     & metallic gold-filigree trim, split-coattail Assassin tunic, leather bandolier & brass
- *     Assassin Crest buckle, leather/gold bracers with vault glint, 7-segment articulated curved
- *     baboon tail, real-time world-space Verlet 3D cape & twin crimson silk waist sashes,
- *     Eagle Vision hero pop, and distinct 3D biomechanical choreography for all 20 states.
+ *   - BaboonRig3D: Articulated True Papio / Hamadryas-Olive 3D Baboon Assassin (feet at local y=0, facing -Z),
+ *     featuring authentic forward-hunched primate spine, quadrupedal knuckle-bounding sprint gait,
+ *     long muscular furry forearms with 5-fingered grasping dark monkey hands, shorter deeply crouched
+ *     hind legs with wide grasping feet & opposable hallux, bold projecting dog-like dark baboon snout,
+ *     heavy overhanging brow ridge, close-set amber/cyan eyes, rounded furry baboon ears peeking past
+ *     the pointed Eagle-Beak ivory hood, massive 3-tier shaggy Hamadryas shoulder cape-mane,
+ *     cropped Ezio-style Assassin mantle & twin crimson silk sashes (leaving furry back, stylized rump cue,
+ *     and iconic 7-segment broken-arch inverted-J baboon tail 100% visible from 3D Chase rear camera!),
+ *     Eagle Vision hero pop, and unmistakable 3D biomechanical choreography for all 20 states.
  */
 
 import * as THREE from 'three';
@@ -91,25 +93,25 @@ function createProceduralTextures() {
     return s - Math.floor(s);
   }
 
-  // 1. Olive-Russet Primate Fur Diffuse & Bump
+  // 1. Shaggy Olive-Ochre & Charcoal Hamadryas Baboon Fur Diffuse & Bump
   const furMap = makeCanvas(256, 256, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#785a39');
-    grad.addColorStop(0.5, '#5b4229');
-    grad.addColorStop(1, '#46311e');
+    grad.addColorStop(0, '#856c45');
+    grad.addColorStop(0.5, '#634c30');
+    grad.addColorStop(1, '#443220');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 1600; i++) {
+    for (let i = 0; i < 2100; i++) {
       const x = hash(i * 1.13) * w;
       const y = hash(i * 2.37) * h;
-      const len = 8 + hash(i * 3.71) * 18;
-      const ang = (hash(i * 4.91) - 0.5) * 0.28;
+      const len = 10 + hash(i * 3.71) * 22;
+      const ang = (hash(i * 4.91) - 0.5) * 0.34;
       const tone = hash(i * 5.23);
-      if (tone > 0.78) ctx.strokeStyle = 'rgba(182, 144, 92, 0.42)';
-      else if (tone > 0.42) ctx.strokeStyle = 'rgba(116, 86, 52, 0.46)';
-      else ctx.strokeStyle = 'rgba(46, 31, 18, 0.48)';
-      ctx.lineWidth = 1.2 + hash(i * 6.17) * 1.6;
+      if (tone > 0.76) ctx.strokeStyle = 'rgba(202, 174, 118, 0.52)';
+      else if (tone > 0.42) ctx.strokeStyle = 'rgba(122, 95, 58, 0.52)';
+      else ctx.strokeStyle = 'rgba(38, 26, 16, 0.58)';
+      ctx.lineWidth = 1.3 + hash(i * 6.17) * 1.8;
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + Math.sin(ang) * len, y + Math.cos(ang) * len);
@@ -120,16 +122,16 @@ function createProceduralTextures() {
   const furBump = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#7c7c7c';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 1800; i++) {
       const x = hash(i * 1.73) * w;
       const y = hash(i * 2.89) * h;
-      const len = 7 + hash(i * 3.41) * 16;
-      const v = Math.floor(80 + hash(i * 5.19) * 145);
+      const len = 9 + hash(i * 3.41) * 19;
+      const v = Math.floor(68 + hash(i * 5.19) * 170);
       ctx.strokeStyle = `rgb(${v},${v},${v})`;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + (hash(i * 6.31) - 0.5) * 3, y + len);
+      ctx.lineTo(x + (hash(i * 6.31) - 0.5) * 3.5, y + len);
       ctx.stroke();
     }
   }, 2, 2, false);
@@ -138,7 +140,6 @@ function createProceduralTextures() {
   const ivoryMap = makeCanvas(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#f5efe0';
     ctx.fillRect(0, 0, w, h);
-    // Subtle diagonal herringbone linen weave
     ctx.strokeStyle = 'rgba(190, 176, 150, 0.26)';
     ctx.lineWidth = 1;
     for (let i = -h; i < w + h; i += 6) {
@@ -154,7 +155,6 @@ function createProceduralTextures() {
       ctx.lineTo(w, y);
       ctx.stroke();
     }
-    // Subtle sunlit warmth variation
     for (let i = 0; i < 120; i++) {
       const x = hash(i * 7.1) * w;
       const y = hash(i * 8.3) * h;
@@ -180,7 +180,7 @@ function createProceduralTextures() {
     }
   }, 3, 3, false);
 
-  // 3. Pointed Assassin Cape Texture (Ivory linen center + crimson edge inset + gold filigree border!)
+  // 3. Cropped Assassin Shoulder Mantle Cape Texture (Ivory linen + crimson inset + gold filigree border)
   const capeMap = makeCanvas(256, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#fbf6ea');
@@ -189,7 +189,6 @@ function createProceduralTextures() {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle linen cross-hatch
     ctx.strokeStyle = 'rgba(176, 162, 136, 0.22)';
     ctx.lineWidth = 1;
     for (let y = 0; y < h; y += 6) {
@@ -199,18 +198,15 @@ function createProceduralTextures() {
       ctx.stroke();
     }
 
-    // Crimson side trim stripes
     ctx.fillStyle = '#a81828';
     ctx.fillRect(8, 0, 10, h);
     ctx.fillRect(w - 18, 0, 10, h);
 
-    // Metallic gold outer border trim
     ctx.fillStyle = '#dfa940';
     ctx.fillRect(0, 0, 8, h);
     ctx.fillRect(w - 8, 0, 8, h);
     ctx.fillRect(0, h - 18, w, 18);
 
-    // Subtle Assassin chevron embroidery along lower cape
     ctx.strokeStyle = '#d9a23b';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -239,7 +235,6 @@ function createProceduralTextures() {
       ctx.lineTo(i + 48, h);
       ctx.stroke();
     }
-    // Gold filigree border at trailing sash tip
     ctx.fillStyle = '#e5b048';
     ctx.fillRect(0, h - 22, w, 10);
     ctx.fillRect(0, 0, 5, h);
@@ -261,7 +256,6 @@ function createProceduralTextures() {
       ctx.arc(x, y, r, 0, TAU);
       ctx.fill();
     }
-    // Subtle saddle stitching along edges
     ctx.strokeStyle = 'rgba(180, 134, 72, 0.45)';
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1.5;
@@ -298,13 +292,14 @@ function createProceduralTextures() {
 // ---------------------------------------------------------------------------
 
 /**
- * Builds the iconic Assassin's Creed Pointed Eagle-Beak Hood as a sculpted 3D surface
- * wrapping cleanly around the baboon's cranium and arching forward into a razor beak
- * above the brow ridge! Also returns the exact rim Curve3D points for the gold-filigree trim.
+ * Builds the iconic Assassin's Creed Pointed Eagle-Beak Hood tailored to a TRUE BABOON skull:
+ * sleeker on the crown & back-sides so the massive shaggy Hamadryas shoulder mane and rounded
+ * furry baboon ears peek unmistakably past the hood, while arching into a crisp razor Eagle Beak
+ * right over the heavy primate brow as the long dark dog-like baboon snout projects boldly forward!
  */
 function buildEagleHoodGeometry() {
-  const segU = 28; // Around the perimeter from back-center -> left -> front beak -> right -> back-center
-  const segV = 14; // From crown apex (0) down to hood rim & draped collar (1)
+  const segU = 28;
+  const segV = 14;
 
   const positions = [];
   const uvs = [];
@@ -313,8 +308,8 @@ function buildEagleHoodGeometry() {
 
   for (let iv = 0; iv <= segV; iv++) {
     const v = iv / segV; // 0 = crown apex, 1 = rim/edge
-    const sinV = Math.sin(v * PI * 0.56);
-    const cosV = Math.cos(v * PI * 0.56);
+    const sinV = Math.sin(v * PI * 0.52);
+    const cosV = Math.cos(v * PI * 0.52);
 
     for (let iu = 0; iu <= segU; iu++) {
       const u = iu / segU;
@@ -325,41 +320,40 @@ function buildEagleHoodGeometry() {
       const beakFocus = Math.exp(-Math.pow(theta / 0.34, 2));
       const sideFactor = Math.pow(Math.sin(absT), 1.6);
       const backFactor = Math.pow(Math.max(0, -Math.cos(theta)), 1.6);
+      // Slight side cutout lift around theta ≈ ±PI/2 so rounded baboon ears & cheek ruffs burst clear!
+      const earCutout = Math.exp(-Math.pow((absT - PI * 0.48) / 0.28, 2));
 
-      // Base dome radii (slightly generous so hood frames baboon head & cheek tufts cleanly)
-      let rx = 0.185 * sinV;
-      let rz = 0.205 * sinV;
+      // Slightly tighter primate cranium dome so rounded ears + voluminous shaggy mane read boldly!
+      let rx = 0.162 * sinV;
+      let rz = 0.188 * sinV;
 
-      // Sculpted dorsal seam ridge along top-back to eagle-beak point
-      const dorsalCrest = Math.exp(-Math.pow(theta / 0.24, 2)) * 0.022 * Math.sin(v * PI);
+      // Sculpted dorsal seam ridge along crown to eagle-beak point
+      const dorsalCrest = Math.exp(-Math.pow(theta / 0.24, 2)) * 0.024 * Math.sin(v * PI);
 
-      // Iconic forward Eagle-Beak projection at the brow!
-      const beakExtendZ = beakFocus * Math.pow(v, 1.35) * 0.175;
-      const beakDipY = -beakFocus * Math.pow(v, 2.2) * 0.055;
+      // Iconic forward Eagle-Beak projection above the brow (still leaves long baboon snout protruding far past!)
+      const beakExtendZ = beakFocus * Math.pow(v, 1.35) * 0.155;
+      const beakDipY = -beakFocus * Math.pow(v, 2.2) * 0.048;
 
-      // Side cheek-drape flare & shoulder collar flare at back
-      const cheekFlareX = sideFactor * Math.pow(v, 1.8) * 0.036;
-      const backDrapeZ = backFactor * Math.pow(v, 1.5) * 0.055;
+      const cheekFlareX = sideFactor * Math.pow(v, 1.8) * 0.018;
+      const backDrapeZ = backFactor * Math.pow(v, 1.5) * 0.042;
 
       let x = Math.sin(theta) * (rx + cheekFlareX);
       let z = -Math.cos(theta) * rz - beakExtendZ + backDrapeZ;
 
-      // Height profile: crown at +0.29, dipping gracefully at front beak (+0.075),
-      // lower along cheeks (-0.11) and back collar (-0.14)
-      const baseDropY = 0.285 * cosV - 0.035;
-      const frontLiftY = frontFactor * Math.pow(v, 1.15) * 0.135;
-      const sideBackDropY = (sideFactor * 0.095 + backFactor * 0.12) * Math.pow(v, 1.5);
-      let y = baseDropY + frontLiftY + beakDipY - sideBackDropY + dorsalCrest;
+      // Higher side/ear clearance so rounded furry baboon ears & shaggy mane ruff burst out cleanly!
+      const baseDropY = 0.265 * cosV - 0.012;
+      const frontLiftY = frontFactor * Math.pow(v, 1.15) * 0.125;
+      const sideBackDropY = (sideFactor * 0.055 + backFactor * 0.085) * Math.pow(v, 1.5);
+      const earLiftY = earCutout * Math.pow(v, 1.6) * 0.045;
+      let y = baseDropY + frontLiftY + beakDipY - sideBackDropY + earLiftY + dorsalCrest;
 
-      // Subtle organic cloth folds along sides
-      const fold = Math.sin(theta * 5) * 0.006 * v * sideFactor;
+      const fold = Math.sin(theta * 5) * 0.005 * v * sideFactor;
       x += Math.sin(theta) * fold;
       z += -Math.cos(theta) * fold;
 
       positions.push(x, y, z);
       uvs.push(u, v);
 
-      // Capture front & cheek rim curve for metallic gold-filigree trim tube
       if (iv === segV && absT <= PI * 0.68) {
         frontRimPoints.push(new THREE.Vector3(x, y, z));
       }
@@ -372,7 +366,6 @@ function buildEagleHoodGeometry() {
       const b = a + 1;
       const c = (iv + 1) * (segU + 1) + iu;
       const d = c + 1;
-      // Winding oriented outward: (b - a) x (c - a) points radially away from head center!
       indices.push(a, b, c);
       indices.push(b, d, c);
     }
@@ -384,7 +377,6 @@ function buildEagleHoodGeometry() {
   hoodGeo.setIndex(indices);
   hoodGeo.computeVertexNormals();
 
-  // Gold filigree rim trim along front eagle-beak opening
   let trimGeo = null;
   if (frontRimPoints.length >= 4) {
     const curve = new THREE.CatmullRomCurve3(frontRimPoints, false, 'centripetal', 0.45);
@@ -545,50 +537,80 @@ export class BaboonRig3D {
     const t = this._tex;
 
     this.matFur = new THREE.MeshStandardMaterial({
-      color: 0x765838,
+      color: 0x765c3a,
       map: t.furMap,
       bumpMap: t.furBump,
-      bumpScale: 0.018,
-      roughness: 0.84,
-      metalness: 0.04
+      bumpScale: 0.024,
+      roughness: 0.85,
+      metalness: 0.03
     });
 
     this.matMane = new THREE.MeshStandardMaterial({
-      color: 0x5c4227,
+      color: 0x523e26,
       map: t.furMap,
       bumpMap: t.furBump,
-      bumpScale: 0.025,
+      bumpScale: 0.032,
       roughness: 0.88,
+      metalness: 0.02
+    });
+
+    this.matManeLight = new THREE.MeshStandardMaterial({
+      color: 0xa79066,
+      map: t.furMap,
+      bumpMap: t.furBump,
+      bumpScale: 0.028,
+      roughness: 0.86,
       metalness: 0.03
     });
 
     this.matFurDark = new THREE.MeshStandardMaterial({
-      color: 0x3a2819,
+      color: 0x332418,
       map: t.furMap,
       roughness: 0.88,
-      metalness: 0.04
+      metalness: 0.03
     });
 
+    // Authentic dark charcoal-umber baboon dog-snout skin
     this.matMuzzle = new THREE.MeshStandardMaterial({
-      color: 0xb18863,
-      roughness: 0.68,
+      color: 0x45332b,
+      roughness: 0.62,
+      metalness: 0.05
+    });
+
+    this.matMuzzleRidge = new THREE.MeshStandardMaterial({
+      color: 0x674e41,
+      roughness: 0.58,
       metalness: 0.04
     });
 
     this.matNose = new THREE.MeshStandardMaterial({
-      color: 0x241915,
-      roughness: 0.42,
-      metalness: 0.1
+      color: 0x1b1310,
+      roughness: 0.36,
+      metalness: 0.12
     });
 
+    // Dark grasping primate hand & foot skin
     this.matSkin = new THREE.MeshStandardMaterial({
-      color: 0x7f5d45,
-      roughness: 0.72,
+      color: 0x3e2d25,
+      roughness: 0.68,
       metalness: 0.04
     });
 
+    this.matEarInner = new THREE.MeshStandardMaterial({
+      color: 0x654437,
+      roughness: 0.74,
+      metalness: 0.03
+    });
+
+    // Subtle stylized warm russet-umber baboon rump / callosity cue under tail base
+    this.matRump = new THREE.MeshStandardMaterial({
+      color: 0x8a5242,
+      roughness: 0.74,
+      metalness: 0.03
+    });
+
     this.matEyeSocket = new THREE.MeshStandardMaterial({
-      color: 0x160f0c,
+      color: 0x130c09,
       roughness: 0.9,
       metalness: 0.0
     });
@@ -596,7 +618,7 @@ export class BaboonRig3D {
     this.matEyeGlow = new THREE.MeshStandardMaterial({
       color: 0xffc640,
       emissive: 0xffa018,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.55,
       roughness: 0.12,
       metalness: 0.1
     });
@@ -709,92 +731,109 @@ export class BaboonRig3D {
   }
 
   _buildRig() {
-    // Center-of-mass pivot for clean 3D flips, barrel rolls, dives & twists
+    // Center-of-mass pivot (lower athletic primate crouch height; feet stay anchored cleanly at y=0)
     this.bodyRoot = new THREE.Group();
-    this.bodyRoot.position.set(0, 0.95, 0);
+    this.bodyRoot.position.set(0, 0.78, 0);
     this.bodyRoot.rotation.order = 'YXZ';
     this.group.add(this.bodyRoot);
 
     // =========================================================================
-    // 1. PELVIS, WAIST SASH, SPLIT COATTAILS & 7-SEGMENT CURVED BABOON TAIL
+    // 1. PELVIS, BABOON RUMP CUE, WAIST SASH, CROPPED COATTAILS & BROKEN-ARCH TAIL
     // =========================================================================
     this.pelvisGroup = new THREE.Group();
     this.pelvisGroup.position.set(0, -0.05, 0);
     this.bodyRoot.add(this.pelvisGroup);
 
-    // Sculpted Pelvis & Hindquarters
-    const pelvisMesh = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), this.matFurDark);
-    pelvisMesh.scale.set(1.12, 0.85, 0.96);
+    // Sculpted Muscular Furry Baboon Pelvis & Hindquarters (narrower tapered primate waist!)
+    const pelvisMesh = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), this.matFur);
+    pelvisMesh.scale.set(1.06, 0.88, 1.08);
     pelvisMesh.castShadow = true;
     pelvisMesh.receiveShadow = true;
     this.pelvisGroup.add(pelvisMesh);
 
-    // Sculpted Crimson Silk Waist Sash Wrap
+    // Subtle Stylized Natural Baboon Ischial Callosity / Furred Rump Cue under Tail Base!
+    for (const side of [-1, 1]) {
+      const callosity = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), this.matRump);
+      callosity.position.set(side * 0.056, -0.042, 0.142);
+      callosity.scale.set(0.95, 1.15, 0.58);
+      callosity.castShadow = true;
+      this.pelvisGroup.add(callosity);
+
+      // Framing warm olive-umber rump fur tufts flanking the tail base
+      const rumpTuft = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.125, 6), this.matMane);
+      rumpTuft.position.set(side * 0.122, -0.015, 0.128);
+      rumpTuft.rotation.x = PI * 0.65;
+      rumpTuft.rotation.z = -side * 0.45;
+      rumpTuft.castShadow = true;
+      this.pelvisGroup.add(rumpTuft);
+    }
+
+    // Sculpted Crimson Silk Waist Sash Wrap (high-contrast Assassin belt framing the narrow primate waist)
     const sashWrap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.178, 0.19, 0.14, 16),
+      new THREE.CylinderGeometry(0.158, 0.172, 0.12, 16),
       this.matCrimson
     );
-    sashWrap.position.y = 0.085;
-    sashWrap.scale.set(1.06, 1.0, 0.92);
+    sashWrap.position.y = 0.092;
+    sashWrap.scale.set(1.05, 1.0, 0.94);
     sashWrap.castShadow = true;
     this.pelvisGroup.add(sashWrap);
 
     // Angled Leather Assassin Utility Belt over Sash
     const beltMesh = new THREE.Mesh(
-      new THREE.TorusGeometry(0.184, 0.024, 8, 20),
+      new THREE.TorusGeometry(0.168, 0.022, 8, 20),
       this.matLeather
     );
     beltMesh.rotation.x = PI * 0.5;
     beltMesh.rotation.y = 0.09;
-    beltMesh.position.y = 0.115;
-    beltMesh.scale.set(1.05, 0.92, 1.0);
+    beltMesh.position.y = 0.118;
+    beltMesh.scale.set(1.04, 0.94, 1.0);
     beltMesh.castShadow = true;
     this.pelvisGroup.add(beltMesh);
 
     // Golden Assassin Waist Clasp (Front Center)
     const waistClasp = new THREE.Group();
-    waistClasp.position.set(0, 0.115, -0.178);
-    const claspPlate = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), this.matGold);
+    waistClasp.position.set(0, 0.118, -0.165);
+    const claspPlate = new THREE.Mesh(new THREE.OctahedronGeometry(0.050, 0), this.matGold);
     claspPlate.scale.set(1.1, 1.25, 0.35);
     waistClasp.add(claspPlate);
-    const claspInlay = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), this.matCrimson);
+    const claspInlay = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), this.matCrimson);
     claspInlay.position.z = -0.012;
     claspInlay.scale.set(0.9, 1.1, 0.35);
     waistClasp.add(claspInlay);
     this.pelvisGroup.add(waistClasp);
 
-    // 4 Hinged Split-Coattail Ivory Assassin Tunic Flaps (frontL, frontR, backL, backR)
+    // 4 Agile Cropped Split-Coattail Panels (wide-open rear V-channel so rump & baboon tail ALWAYS read cleanly!)
     this.coattails = this._buildSplitCoattails();
     this.pelvisGroup.add(this.coattails.group);
 
     // Twin World-Space Crimson Sash Anchor Markers on Back-Left & Back-Right Waist
     this.anchorSashL = new THREE.Object3D();
-    this.anchorSashL.position.set(-0.125, 0.075, 0.165);
+    this.anchorSashL.position.set(-0.14, 0.078, 0.155);
     this.pelvisGroup.add(this.anchorSashL);
 
     this.anchorSashR = new THREE.Object3D();
-    this.anchorSashR.position.set(0.115, 0.065, 0.172);
+    this.anchorSashR.position.set(0.135, 0.068, 0.162);
     this.pelvisGroup.add(this.anchorSashR);
 
-    // 7-Segment Articulated 3D Curved Baboon Tail (`tailSegs[0..6]`)
+    // 7-Segment Articulated Thick Furry Broken-Arch Baboon Tail (`tailSegs[0..6]`)
     this.tailRoot = new THREE.Group();
-    this.tailRoot.position.set(0, -0.01, 0.165);
+    this.tailRoot.position.set(0, 0.038, 0.182);
     this.pelvisGroup.add(this.tailRoot);
     this.tailSegs = this._buildBaboonTail(this.tailRoot);
 
     // =========================================================================
-    // 2. ARTICULATED MUSCULAR LEGS (hip -> thigh -> knee -> shin -> grasping foot)
+    // 2. SHORTER, DEEPLY CROUCHED PRIMATE HIND LEGS (wide grasping feet + opposable hallux!)
     // =========================================================================
     this.legL = this._buildLeg(-1);
-    this.legL.hip.position.set(-0.12, -0.025, 0);
+    this.legL.hip.position.set(-0.135, -0.025, 0);
     this.pelvisGroup.add(this.legL.hip);
 
     this.legR = this._buildLeg(1);
-    this.legR.hip.position.set(0.12, -0.025, 0);
+    this.legR.hip.position.set(0.135, -0.025, 0);
     this.pelvisGroup.add(this.legR.hip);
 
     // =========================================================================
-    // 3. SPINE, MUSCULAR TORSO, IVORY TUNIC, BANDOLIER, BRASS CREST & SHOULDER MANE
+    // 3. FORWARD-HUNCHED PRIMATE SPINE, EXPOSED FURRY BACK, CROPPED ASSASSIN VEST & HUGE MANE
     // =========================================================================
     this.spineGroup = new THREE.Group();
     this.spineGroup.position.set(0, 0.09, 0);
@@ -805,63 +844,92 @@ export class BaboonRig3D {
     this.anchorChest.position.set(0, 0.28, 0);
     this.spineGroup.add(this.anchorChest);
 
-    // Athletic Tapered Assassin Tunic Torso
+    // Tapered Muscular Furry Primate Lower Torso / Narrow Waist (visibly furry from rear & side!)
     const torsoLower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.195, 0.162, 0.24, 14),
-      this.matIvory
+      new THREE.CylinderGeometry(0.182, 0.145, 0.25, 14),
+      this.matFur
     );
-    torsoLower.position.y = 0.12;
-    torsoLower.scale.set(1.06, 1.0, 0.86);
+    torsoLower.position.set(0, 0.12, 0.01);
+    torsoLower.scale.set(1.06, 1.0, 0.90);
     torsoLower.castShadow = true;
     torsoLower.receiveShadow = true;
     this.spineGroup.add(torsoLower);
 
+    // Broad Powerful Hunched Primate Upper Ribcage & Back (wide shoulders, strong forward primate posture!)
     const torsoUpper = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.245, 0.192, 0.28, 16),
-      this.matIvory
+      new THREE.CylinderGeometry(0.268, 0.182, 0.29, 16),
+      this.matFur
     );
-    torsoUpper.position.y = 0.35;
-    torsoUpper.scale.set(1.08, 1.0, 0.88);
+    torsoUpper.position.set(0, 0.355, -0.012);
+    torsoUpper.scale.set(1.12, 1.0, 0.92);
     torsoUpper.castShadow = true;
     torsoUpper.receiveShadow = true;
     this.spineGroup.add(torsoUpper);
 
-    // Sculpted Pectoral / Ribcage Relief & Crimson Assassin Lapel V-Collar
-    const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.25, 0.045), this.matCrimson);
-    lapelL.position.set(-0.07, 0.35, -0.185);
+    // Sculpted Muscular Hunched Primate Upper-Back Trapezius Hump (gives unmistakable crouched baboon silhouette!)
+    const backHump = new THREE.Mesh(new THREE.SphereGeometry(0.215, 14, 12), this.matMane);
+    backHump.position.set(0, 0.425, 0.085);
+    backHump.scale.set(1.22, 0.88, 0.92);
+    backHump.castShadow = true;
+    this.spineGroup.add(backHump);
+
+    // Agile Cropped Assassin Ivory Front Vest / Tabard (leaves hunched furry back & mane prominently visible!)
+    const frontTabard = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.232, 0.165, 0.44, 14, 1, false, PI * 0.56, PI * 0.88),
+      this.matIvory
+    );
+    frontTabard.position.set(0, 0.255, -0.025);
+    frontTabard.scale.set(1.12, 1.0, 0.96);
+    frontTabard.castShadow = true;
+    frontTabard.receiveShadow = true;
+    this.spineGroup.add(frontTabard);
+
+    // Side Ivory Harness Flanks framing the furry ribcage
+    const chestCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.245, 0.228, 0.14, 14, 1, false, PI * 0.44, PI * 1.12),
+      this.matIvory
+    );
+    chestCollar.position.set(0, 0.415, -0.02);
+    chestCollar.scale.set(1.12, 1.0, 0.95);
+    chestCollar.castShadow = true;
+    this.spineGroup.add(chestCollar);
+
+    // Sculpted Crimson Assassin Lapel V-Collar on Front Chest
+    const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.27, 0.045), this.matCrimson);
+    lapelL.position.set(-0.075, 0.34, -0.205);
     lapelL.rotation.z = -0.28;
-    lapelL.rotation.x = -0.12;
+    lapelL.rotation.x = -0.14;
     this.spineGroup.add(lapelL);
 
-    const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.25, 0.045), this.matCrimson);
-    lapelR.position.set(0.07, 0.35, -0.185);
+    const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.27, 0.045), this.matCrimson);
+    lapelR.position.set(0.075, 0.34, -0.205);
     lapelR.rotation.z = 0.28;
-    lapelR.rotation.x = -0.12;
+    lapelR.rotation.x = -0.14;
     this.spineGroup.add(lapelR);
 
-    // Fur chest patch visible inside V-neck
-    const chestFur = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), this.matFur);
-    chestFur.position.set(0, 0.41, -0.145);
-    chestFur.scale.set(0.85, 0.9, 0.55);
+    // Shaggy Olive-Ochre Chest Fur Bursting Inside V-Neck
+    const chestFur = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), this.matManeLight);
+    chestFur.position.set(0, 0.41, -0.168);
+    chestFur.scale.set(0.95, 0.95, 0.65);
     this.spineGroup.add(chestFur);
 
     // Dark Leather Cross-Chest Bandolier Strap (Left Shoulder -> Right Hip)
     const bandolierGroup = new THREE.Group();
     const strapFront = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.56, 0.026), this.matLeather);
-    strapFront.position.set(0.0, 0.28, -0.198);
+    strapFront.position.set(0.0, 0.28, -0.220);
     strapFront.rotation.z = 0.58;
     strapFront.castShadow = true;
     bandolierGroup.add(strapFront);
 
-    const strapBack = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.56, 0.026), this.matLeather);
-    strapBack.position.set(0.0, 0.28, 0.185);
+    const strapBack = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.54, 0.024), this.matLeather);
+    strapBack.position.set(0.0, 0.28, 0.205);
     strapBack.rotation.z = -0.58;
     bandolierGroup.add(strapBack);
 
-    // Gold-studded Bandolier Pouches (2 small leather throw-knife pouches)
+    // Gold-studded Bandolier Pouches
     for (let i = 0; i < 2; i++) {
       const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.072, 0.036), this.matLeather);
-      pouch.position.set(-0.085 + i * 0.052, 0.37 - i * 0.048, -0.208);
+      pouch.position.set(-0.088 + i * 0.052, 0.37 - i * 0.048, -0.228);
       pouch.rotation.z = 0.58;
       bandolierGroup.add(pouch);
       const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), this.matGold);
@@ -871,90 +939,90 @@ export class BaboonRig3D {
 
     // Gleaming 3D Sculpted Brass Assassin A-Crest Buckle on Chest!
     const crestBuckle = this._buildAssassinCrestBuckle();
-    crestBuckle.position.set(0.025, 0.275, -0.214);
+    crestBuckle.position.set(0.025, 0.275, -0.236);
     bandolierGroup.add(crestBuckle);
 
-    // Layered Assassin Leather Left Shoulder Pauldron + Crimson Rim
+    // Layered Assassin Leather Left Shoulder Pauldron + Gold Rim (nestled into the shaggy mane!)
     const pauldron = new THREE.Group();
-    pauldron.position.set(-0.245, 0.455, -0.01);
-    pauldron.rotation.z = 0.22;
+    pauldron.position.set(-0.275, 0.455, -0.02);
+    pauldron.rotation.z = 0.26;
     const paulPlate = new THREE.Mesh(
-      new THREE.SphereGeometry(0.125, 12, 10, 0, TAU, 0, PI * 0.58),
+      new THREE.SphereGeometry(0.122, 12, 10, 0, TAU, 0, PI * 0.56),
       this.matLeather
     );
-    paulPlate.scale.set(1.15, 0.9, 1.05);
+    paulPlate.scale.set(1.12, 0.86, 1.02);
     paulPlate.castShadow = true;
     pauldron.add(paulPlate);
     const paulGoldRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.118, 0.012, 6, 16),
+      new THREE.TorusGeometry(0.115, 0.011, 6, 16),
       this.matGold
     );
     paulGoldRim.rotation.x = PI * 0.5;
     paulGoldRim.position.y = 0.01;
-    paulGoldRim.scale.set(1.12, 1.02, 1.0);
+    paulGoldRim.scale.set(1.10, 1.0, 1.0);
     pauldron.add(paulGoldRim);
     bandolierGroup.add(pauldron);
 
     this.spineGroup.add(bandolierGroup);
 
-    // Rich Layered 3D Baboon Shoulder Mane / Ruff (Olive-Russet Fur Mantle!)
+    // HUGE 3-Tier Shaggy Hamadryas-Olive Baboon Shoulder Cape-Mane (CRITICAL FOR 3D CHASE REAR VIEW!)
     this.maneGroup = this._buildShoulderMane();
-    this.maneGroup.position.set(0, 0.45, 0.02);
+    this.maneGroup.position.set(0, 0.455, 0.025);
     this.spineGroup.add(this.maneGroup);
 
-    // Cape World-Space Anchor Points (Left Shoulder, Back Collar Center, Right Shoulder)
+    // Cropped Ezio-Style Asymmetric Left-Shoulder Assassin Mantle Anchors
+    // Offset slightly to the left shoulder so it flows heroically WITHOUT hiding the shaggy mane, furry back, or arched tail!
     this.anchorCapeL = new THREE.Object3D();
-    this.anchorCapeL.position.set(-0.21, 0.44, 0.16);
+    this.anchorCapeL.position.set(-0.29, 0.44, 0.14);
     this.spineGroup.add(this.anchorCapeL);
 
     this.anchorCapeC = new THREE.Object3D();
-    this.anchorCapeC.position.set(0, 0.47, 0.19);
+    this.anchorCapeC.position.set(-0.15, 0.46, 0.19);
     this.spineGroup.add(this.anchorCapeC);
 
     this.anchorCapeR = new THREE.Object3D();
-    this.anchorCapeR.position.set(0.21, 0.44, 0.16);
+    this.anchorCapeR.position.set(0.02, 0.45, 0.18);
     this.spineGroup.add(this.anchorCapeR);
 
     // =========================================================================
-    // 4. ARTICULATED MUSCULAR ARMS (shoulder -> upperArm -> elbow -> forearm -> hand)
+    // 4. LONGER, THICKER MUSCULAR FURRY PRIMATE ARMS (reaching down past knees!)
     // =========================================================================
     this.armL = this._buildArm(-1, this.matBracerGoldL);
-    this.armL.shoulder.position.set(-0.255, 0.43, -0.01);
+    this.armL.shoulder.position.set(-0.285, 0.435, -0.025);
     this.spineGroup.add(this.armL.shoulder);
 
     this.armR = this._buildArm(1, this.matBracerGoldR);
-    this.armR.shoulder.position.set(0.255, 0.43, -0.01);
+    this.armR.shoulder.position.set(0.285, 0.435, -0.025);
     this.spineGroup.add(this.armR.shoulder);
 
     // =========================================================================
-    // 5. NECK, SCULPTED BABOON HEAD, ELONGATED MUZZLE, GLOWING EYES & EAGLE-BEAK HOOD
+    // 5. SHORT POWERFUL PRIMATE NECK, LONG DOG-SNOUT BABOON HEAD, ROUNDED EARS & HOOD
     // =========================================================================
     this.neckGroup = new THREE.Group();
-    this.neckGroup.position.set(0, 0.50, -0.02);
+    this.neckGroup.position.set(0, 0.49, -0.065);
     this.spineGroup.add(this.neckGroup);
 
     const neckMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.088, 0.115, 0.11, 10),
+      new THREE.CylinderGeometry(0.105, 0.135, 0.10, 10),
       this.matMane
     );
-    neckMesh.position.y = 0.04;
+    neckMesh.position.set(0, 0.03, 0.01);
     this.neckGroup.add(neckMesh);
 
     this.headGroup = this._buildBaboonHeadAndHood();
-    this.headGroup.position.set(0, 0.085, -0.015);
+    this.headGroup.position.set(0, 0.072, -0.025);
     this.neckGroup.add(this.headGroup);
 
     // =========================================================================
     // 6. CORKSCREW & EAGLE VISION SUBTLE ANIMUS AURA RINGS
     // =========================================================================
     this.corkAuraGroup = this._buildAnimusAura();
-    this.corkAuraGroup.position.set(0, 0.18, 0);
+    this.corkAuraGroup.position.set(0, 0.16, 0);
     this.bodyRoot.add(this.corkAuraGroup);
   }
 
   _buildAssassinCrestBuckle() {
     const g = new THREE.Group();
-    // Iconic Assassin A-Frame Blades
     const bladeL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.095, 0.016), this.matGold);
     bladeL.position.set(-0.022, 0, 0);
     bladeL.rotation.z = -0.34;
@@ -965,12 +1033,10 @@ export class BaboonRig3D {
     bladeR.rotation.z = 0.34;
     g.add(bladeR);
 
-    // Curved Crescent Crossbar
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.016, 0.016), this.matGold);
     bar.position.set(0, -0.026, -0.004);
     g.add(bar);
 
-    // Tiny Glowing Animus Cyan Diamond Center Gem
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), this.matAnimusCyan);
     gem.position.set(0, 0.008, -0.008);
     gem.scale.set(0.85, 1.25, 0.6);
@@ -979,246 +1045,357 @@ export class BaboonRig3D {
     return g;
   }
 
+  /**
+   * Massive 3-tier voluminous shaggy Hamadryas-Olive baboon cape-mane bursting around
+   * the neck, hunched upper back, and both broad shoulders! Built to scream BABOON from
+   * the 3D Chase rear camera AND side/3/4 profile!
+   */
   _buildShoulderMane() {
     const g = new THREE.Group();
-    // Core thick upper-back primate mane collar
+
+    // Tier 1: Core thick primate shoulder-ruff collar
     const baseCollar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.215, 0.078, 8, 16),
+      new THREE.TorusGeometry(0.245, 0.098, 9, 18),
       this.matMane
     );
     baseCollar.rotation.x = PI * 0.52;
-    baseCollar.scale.set(1.12, 0.96, 0.85);
-    baseCollar.position.set(0, 0.0, 0.02);
+    baseCollar.scale.set(1.24, 1.02, 0.92);
+    baseCollar.position.set(0, 0.01, 0.02);
     baseCollar.castShadow = true;
     g.add(baseCollar);
 
-    // Sculpted layered radial olive-russet fur tufts cascading over shoulders & upper back
-    const tuftCount = 12;
-    for (let i = 0; i < tuftCount; i++) {
-      // Fan from left-front (-110°) around back (+180°) to right-front (+110°)
-      const frac = i / (tuftCount - 1);
-      const ang = lerp(-PI * 0.72, PI * 0.72, frac);
-      // Center on back (+Z), wrap around sides (±X)
-      const backAng = ang;
-      const sx = Math.sin(backAng) * 0.245;
-      const sz = Math.cos(backAng) * 0.205;
-      const len = 0.14 + Math.cos(backAng * 0.8) * 0.05;
+    // High shaggy nape crest rising behind the hood collar
+    const napeCrest = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 10), this.matManeLight);
+    napeCrest.position.set(0, 0.075, 0.115);
+    napeCrest.scale.set(1.32, 0.72, 0.85);
+    napeCrest.castShadow = true;
+    g.add(napeCrest);
+
+    // Tier 2: 18 lush thick cascading olive-brown & dark charcoal mane locks over shoulders & upper back!
+    const innerCount = 18;
+    for (let i = 0; i < innerCount; i++) {
+      const frac = i / (innerCount - 1);
+      const ang = lerp(-PI * 0.84, PI * 0.84, frac);
+      const sx = Math.sin(ang) * 0.295;
+      const sz = Math.cos(ang) * 0.245;
+      const len = 0.22 + Math.cos(ang * 0.65) * 0.085;
 
       const tuft = new THREE.Mesh(
-        new THREE.ConeGeometry(0.056, len, 6),
-        i % 2 === 0 ? this.matMane : this.matFur
+        new THREE.ConeGeometry(0.072, len, 6),
+        i % 3 === 0 ? this.matFurDark : (i % 2 === 0 ? this.matMane : this.matFur)
       );
-      tuft.position.set(sx, -0.02, sz);
-      // Point outward and slightly down like lush primate mane hair
-      tuft.rotation.x = PI + Math.cos(backAng) * 0.45;
-      tuft.rotation.z = -Math.sin(backAng) * 0.55;
-      tuft.scale.set(1.0, 1.0, 0.65);
+      tuft.position.set(sx, -0.045, sz);
+      tuft.rotation.x = PI + Math.cos(ang) * 0.52;
+      tuft.rotation.z = -Math.sin(ang) * 0.62;
+      tuft.scale.set(1.05, 1.0, 0.68);
       tuft.castShadow = true;
       g.add(tuft);
     }
+
+    // Tier 3: 14 outer silvery olive-ochre Hamadryas highlight spikes fanning boldly wide!
+    const outerCount = 14;
+    for (let i = 0; i < outerCount; i++) {
+      const frac = i / (outerCount - 1);
+      const ang = lerp(-PI * 0.76, PI * 0.76, frac);
+      const sx = Math.sin(ang) * 0.335;
+      const sz = Math.cos(ang) * 0.265;
+      const len = 0.24 + Math.cos(ang * 0.5) * 0.095;
+
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.060, len, 5),
+        i % 2 === 0 ? this.matManeLight : this.matFur
+      );
+      spike.position.set(sx, 0.025, sz);
+      spike.rotation.x = PI + Math.cos(ang) * 0.72;
+      spike.rotation.z = -Math.sin(ang) * 0.82;
+      spike.scale.set(0.95, 1.0, 0.62);
+      spike.castShadow = true;
+      g.add(spike);
+    }
+
+    // Extra lower-cape mane cascade down center upper back (between shoulder blades)
+    for (let i = -2; i <= 2; i++) {
+      const backLock = new THREE.Mesh(
+        new THREE.ConeGeometry(0.068, 0.26 - Math.abs(i) * 0.025, 6),
+        Math.abs(i) === 1 ? this.matManeLight : this.matMane
+      );
+      backLock.position.set(i * 0.092, -0.11, 0.215 - Math.abs(i) * 0.022);
+      backLock.rotation.x = PI + 0.24;
+      backLock.rotation.z = -i * 0.14;
+      backLock.scale.set(1.0, 1.0, 0.6);
+      backLock.castShadow = true;
+      g.add(backLock);
+    }
+
     return g;
   }
 
+  /**
+   * Cropped, splayed Split-Coattail Panels: sleek front Assassin tabard flaps + short
+   * side-flanked rear flaps leaving a WIDE OPEN rear V-channel so the baboon's furry rump,
+   * crouched hind legs, and broken-arch tail are 100% unobstructed from behind!
+   */
   _buildSplitCoattails() {
     const group = new THREE.Group();
-    group.position.y = 0.04;
+    group.position.y = 0.045;
 
     const makePanel = (wTop, wBot, h, isBack) => {
       const pivot = new THREE.Group();
       const shape = new THREE.Shape();
       shape.moveTo(-wTop * 0.5, 0);
       shape.lineTo(wTop * 0.5, 0);
-      shape.lineTo(wBot * 0.5, -h * 0.82);
-      shape.lineTo(0, -h); // Iconic pointed Assassin coattail V-tip!
-      shape.lineTo(-wBot * 0.5, -h * 0.82);
+      shape.lineTo(wBot * 0.5, -h * 0.78);
+      shape.lineTo(0, -h);
+      shape.lineTo(-wBot * 0.5, -h * 0.78);
       shape.closePath();
 
       const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.016,
+        depth: 0.015,
         bevelEnabled: false
       });
-      extrudeGeo.translate(0, 0, -0.008);
+      extrudeGeo.translate(0, 0, -0.0075);
 
       const panelMesh = new THREE.Mesh(extrudeGeo, this.matIvory);
       panelMesh.castShadow = true;
       panelMesh.receiveShadow = true;
       pivot.add(panelMesh);
 
-      // Gold V-hem trim strip along bottom tip
       const trim = new THREE.Mesh(
-        new THREE.BoxGeometry(wBot * 0.72, 0.022, 0.022),
+        new THREE.BoxGeometry(wBot * 0.72, 0.020, 0.020),
         this.matGold
       );
-      trim.position.set(0, -h * 0.84, 0);
+      trim.position.set(0, -h * 0.80, 0);
       pivot.add(trim);
 
-      // Subtle crimson inner accent stripe
       const inner = new THREE.Mesh(
-        new THREE.BoxGeometry(wTop * 0.6, h * 0.72, 0.008),
+        new THREE.BoxGeometry(wTop * 0.58, h * 0.70, 0.008),
         this.matCrimson
       );
-      inner.position.set(0, -h * 0.4, isBack ? -0.008 : 0.008);
+      inner.position.set(0, -h * 0.38, isBack ? -0.008 : 0.008);
       pivot.add(inner);
 
       return pivot;
     };
 
-    const frontL = makePanel(0.145, 0.17, 0.44, false);
-    frontL.position.set(-0.10, 0, -0.155);
-    frontL.rotation.y = 0.24;
+    const frontL = makePanel(0.13, 0.15, 0.34, false);
+    frontL.position.set(-0.095, 0, -0.15);
+    frontL.rotation.y = 0.28;
     group.add(frontL);
 
-    const frontR = makePanel(0.145, 0.17, 0.44, false);
-    frontR.position.set(0.10, 0, -0.155);
-    frontR.rotation.y = -0.24;
+    const frontR = makePanel(0.13, 0.15, 0.34, false);
+    frontR.position.set(0.095, 0, -0.15);
+    frontR.rotation.y = -0.28;
     group.add(frontR);
 
-    const backL = makePanel(0.165, 0.21, 0.54, true);
-    backL.position.set(-0.105, 0, 0.145);
-    backL.rotation.y = -0.22;
+    // Cropped side-hip back flaps angled wide outward so center rump & arched tail stay 100% clear!
+    const backL = makePanel(0.12, 0.145, 0.29, true);
+    backL.position.set(-0.148, 0, 0.095);
+    backL.rotation.y = -0.82;
     group.add(backL);
 
-    const backR = makePanel(0.165, 0.21, 0.54, true);
-    backR.position.set(0.105, 0, 0.145);
-    backR.rotation.y = 0.22;
+    const backR = makePanel(0.12, 0.145, 0.29, true);
+    backR.position.set(0.148, 0, 0.095);
+    backR.rotation.y = 0.82;
     group.add(backR);
 
     return { group, frontL, frontR, backL, backR };
   }
 
+  /**
+   * Sculpted TRUE PAPIO BABOON HEAD:
+   * - MUCH longer, broader dog-like dark charcoal-umber baboon muzzle/snout projecting BOLDLY
+   *   forward OUT beyond the pointed ivory Eagle-Beak hood!
+   * - Sculpted snout bridge ridges, visible nostrils, pronounced strong jaw/chin line,
+   *   heavy overhanging primate brow ridge, close-set glowing amber-gold eyes (cyan in Eagle Vision),
+   *   fluffy olive-ochre cheek-ruffs, and ROUNDED FURRY BABOON EARS peeking clearly out past hood sides!
+   */
   _buildBaboonHeadAndHood() {
     const head = new THREE.Group();
 
-    // 1. Sculpted Primate Cranium
+    // 1. Sculpted Primate Cranium (elongated slightly rearward & forward for authentic baboon skull)
     const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.142, 16, 14), this.matFur);
-    cranium.position.set(0, 0.085, 0.01);
-    cranium.scale.set(0.92, 0.96, 1.08);
+    cranium.position.set(0, 0.088, 0.005);
+    cranium.scale.set(0.92, 0.94, 1.12);
     cranium.castShadow = true;
     head.add(cranium);
 
-    // 2. Pronounced Supraorbital Brow Ridge (Intense Predatory Assassin Focus!)
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.044, 0.09), this.matFurDark);
-    brow.position.set(0, 0.112, -0.115);
-    brow.rotation.x = 0.16;
+    // 2. HEAVY Overhanging Supraorbital Primate Brow Ridge (casts fierce shadow over close-set eyes!)
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.052, 0.115), this.matFurDark);
+    brow.position.set(0, 0.122, -0.128);
+    brow.rotation.x = 0.22;
     brow.castShadow = true;
     head.add(brow);
 
-    // Slight angled brow peaks over each eye
     for (const side of [-1, 1]) {
-      const browPeak = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), this.matFur);
-      browPeak.position.set(side * 0.056, 0.118, -0.132);
-      browPeak.scale.set(1.2, 0.65, 1.0);
+      const browPeak = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), this.matMane);
+      browPeak.position.set(side * 0.056, 0.128, -0.148);
+      browPeak.scale.set(1.25, 0.68, 1.12);
       head.add(browPeak);
     }
 
-    // 3. Dark Eye Sockets + Glowing Golden-Amber Eyes (shift to Electric Cyan in Eagle Vision!)
+    // 3. Intense Close-Set Deep Eye Sockets + Glowing Amber-Gold Eyes (Electric Cyan in Eagle Vision!)
     for (const side of [-1, 1]) {
       const socket = new THREE.Mesh(new THREE.SphereGeometry(0.033, 10, 8), this.matEyeSocket);
-      socket.position.set(side * 0.048, 0.082, -0.132);
-      socket.scale.set(1.05, 0.82, 0.72);
+      socket.position.set(side * 0.042, 0.088, -0.142);
+      socket.scale.set(1.02, 0.78, 0.72);
       head.add(socket);
 
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), this.matEyeGlow);
-      eye.position.set(side * 0.049, 0.082, -0.148);
-      eye.scale.set(1.05, 0.82, 0.68);
+      eye.position.set(side * 0.042, 0.088, -0.158);
+      eye.scale.set(1.02, 0.78, 0.65);
       head.add(eye);
 
-      // Sharp focused pupil
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), this.matNose);
-      pupil.position.set(side * 0.049, 0.082, -0.161);
+      pupil.position.set(side * 0.042, 0.088, -0.171);
       pupil.scale.set(0.7, 1.05, 0.5);
       head.add(pupil);
     }
 
-    // 4. Pronounced Elongated 3D Baboon Muzzle / Snout!
+    // 4. BOLD, LONG, BROAD DOG-LIKE BABOON MUZZLE / SNOUT (projects far out beyond the Eagle-Beak hood!)
     const muzzleGroup = new THREE.Group();
-    muzzleGroup.position.set(0, 0.032, -0.115);
-    muzzleGroup.rotation.x = 0.15; // Classic downward-angled olive baboon dog-snout profile!
+    muzzleGroup.position.set(0, 0.035, -0.112);
+    muzzleGroup.rotation.x = 0.14; // Authentic downward-sloping Papio dog-snout profile!
 
-    // Upper snout bridge (tapered muscular ridge projecting cleanly forward along -Z)
-    const snoutBridge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.072, 0.175, 12),
+    // Primary elongated muscular upper snout (0.265m long, protruding dramatically forward!)
+    const snoutMain = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.054, 0.084, 0.255, 14),
       this.matMuzzle
     );
-    snoutBridge.rotation.x = PI * 0.5;
-    snoutBridge.position.set(0, 0.015, -0.078);
-    snoutBridge.scale.set(1.06, 1.0, 0.82);
-    snoutBridge.castShadow = true;
-    muzzleGroup.add(snoutBridge);
+    snoutMain.rotation.x = PI * 0.5;
+    snoutMain.position.set(0, 0.012, -0.115);
+    snoutMain.scale.set(1.12, 1.0, 0.84);
+    snoutMain.castShadow = true;
+    muzzleGroup.add(snoutMain);
 
-    // Classic parallel baboon muzzle-cheek ridges (gives unmistakable baboon sculpture!)
+    // Raised sculpted dorsal nasal bridge ridge running down top of snout
+    const nasalBridge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.056, 0.036, 0.235),
+      this.matMuzzleRidge
+    );
+    nasalBridge.position.set(0, 0.048, -0.112);
+    nasalBridge.rotation.x = 0.08;
+    nasalBridge.castShadow = true;
+    muzzleGroup.add(nasalBridge);
+
+    // Classic parallel sculpted baboon maxillary muzzle-cheek ridges (iconic Papio dog-face anatomy!)
     for (const side of [-1, 1]) {
       const ridge = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.022, 0.10, 6, 8),
-        this.matMuzzle
+        new THREE.CapsuleGeometry(0.028, 0.165, 6, 8),
+        this.matMuzzleRidge
       );
       ridge.rotation.x = PI * 0.5;
-      ridge.rotation.z = side * 0.14;
-      ridge.position.set(side * 0.045, 0.008, -0.068);
+      ridge.rotation.z = side * 0.12;
+      ridge.position.set(side * 0.056, 0.010, -0.105);
+      ridge.castShadow = true;
       muzzleGroup.add(ridge);
     }
 
-    // Dark Sculpted Nose Tip with Twin Nostrils
-    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), this.matNose);
-    noseTip.position.set(0, 0.014, -0.166);
-    noseTip.scale.set(1.02, 0.78, 0.85);
+    // Broad Squared Dark Baboon Nose Pad with Twin Clearly Visible Nostrils!
+    const nosePad = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.068, 0.058), this.matNose);
+    nosePad.position.set(0, 0.016, -0.242);
+    nosePad.castShadow = true;
+    muzzleGroup.add(nosePad);
+
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), this.matNose);
+    noseTip.position.set(0, 0.022, -0.256);
+    noseTip.scale.set(1.12, 0.82, 0.72);
     muzzleGroup.add(noseTip);
 
-    // Articulated Lower Jaw & Chin
+    for (const side of [-1, 1]) {
+      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.015, 7, 7), this.matEyeSocket);
+      nostril.position.set(side * 0.024, 0.024, -0.282);
+      nostril.scale.set(0.88, 1.15, 0.55);
+      muzzleGroup.add(nostril);
+    }
+
+    // Strong Pronounced Baboon Lower Jaw & Chin Line
     const jaw = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.034, 0.056, 0.145, 10),
+      new THREE.CylinderGeometry(0.044, 0.068, 0.215, 10),
       this.matMuzzle
     );
     jaw.rotation.x = PI * 0.5;
-    jaw.position.set(0, -0.028, -0.068);
-    jaw.scale.set(0.92, 1.0, 0.65);
+    jaw.position.set(0, -0.038, -0.102);
+    jaw.scale.set(0.98, 1.0, 0.68);
+    jaw.castShadow = true;
     muzzleGroup.add(jaw);
 
-    // Subtle beard/chin tuft
-    const chinTuft = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.06, 6), this.matMane);
-    chinTuft.position.set(0, -0.055, -0.09);
-    chinTuft.rotation.x = PI - 0.25;
+    // Subtle dark mouth seam between upper muzzle & strong lower jaw
+    const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.012, 0.175), this.matNose);
+    mouthLine.position.set(0, -0.016, -0.142);
+    muzzleGroup.add(mouthLine);
+
+    // Shaggy baboon chin beard tuft
+    const chinTuft = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.088, 6), this.matManeLight);
+    chinTuft.position.set(0, -0.072, -0.125);
+    chinTuft.rotation.x = PI - 0.28;
     muzzleGroup.add(chinTuft);
 
     head.add(muzzleGroup);
 
-    // 5. Expressive Side Cheek Hair Tufts & Subtle Primate Ears
+    // 5. HUGE Shaggy Olive-Ochre Cheek Ruffs & Clearly Visible ROUNDED FURRY BABOON EARS!
     for (const side of [-1, 1]) {
-      const cheekUpper = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.12, 6), this.matMane);
-      cheekUpper.position.set(side * 0.135, 0.028, -0.025);
-      cheekUpper.rotation.z = side * 1.18;
-      cheekUpper.rotation.y = side * 0.28;
-      cheekUpper.scale.set(0.85, 1.0, 0.6);
+      // Dramatic flaring baboon cheek-ruff whiskers bursting beneath both sides of the hood!
+      const cheekUpper = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.165, 6), this.matManeLight);
+      cheekUpper.position.set(side * 0.155, 0.022, -0.032);
+      cheekUpper.rotation.z = side * 1.15;
+      cheekUpper.rotation.y = side * 0.25;
+      cheekUpper.scale.set(0.92, 1.0, 0.68);
+      cheekUpper.castShadow = true;
       head.add(cheekUpper);
 
-      const cheekLower = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.105, 6), this.matFur);
-      cheekLower.position.set(side * 0.118, -0.018, -0.048);
-      cheekLower.rotation.z = side * 1.48;
-      cheekLower.scale.set(0.8, 1.0, 0.6);
+      const cheekMid = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.15, 6), this.matMane);
+      cheekMid.position.set(side * 0.165, 0.055, 0.008);
+      cheekMid.rotation.z = side * 1.32;
+      cheekMid.scale.set(0.88, 1.0, 0.65);
+      cheekMid.castShadow = true;
+      head.add(cheekMid);
+
+      const cheekLower = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.135, 6), this.matFur);
+      cheekLower.position.set(side * 0.132, -0.025, -0.055);
+      cheekLower.rotation.z = side * 1.52;
+      cheekLower.scale.set(0.85, 1.0, 0.62);
       head.add(cheekLower);
 
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), this.matSkin);
-      ear.position.set(side * 0.138, 0.088, 0.02);
-      ear.scale.set(0.45, 0.95, 0.8);
-      head.add(ear);
+      // ROUNDED FURRY BABOON EARS peeking unmistakably out past the hood sides (visible from front, side & rear!)
+      const earGroup = new THREE.Group();
+      earGroup.position.set(side * 0.178, 0.105, 0.012);
+      earGroup.rotation.y = side * 0.26;
+      earGroup.rotation.z = -side * 0.18;
+
+      const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), this.matFurDark);
+      earOuter.scale.set(0.42, 0.98, 0.88);
+      earOuter.castShadow = true;
+      earGroup.add(earOuter);
+
+      const earInner = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), this.matEarInner);
+      earInner.position.set(side * 0.008, -0.002, -0.010);
+      earInner.scale.set(0.35, 0.82, 0.72);
+      earGroup.add(earInner);
+
+      const earTuft = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.068, 5), this.matManeLight);
+      earTuft.position.set(side * 0.012, 0.036, 0.012);
+      earTuft.rotation.z = -side * 0.68;
+      earGroup.add(earTuft);
+
+      head.add(earGroup);
     }
 
     // 6. Iconic Pointed 3D Eagle-Beak Ivory Hood + Crimson Inner Lining + Gold-Filigree Trim!
     const { hoodGeo, trimGeo } = buildEagleHoodGeometry();
 
     this.hoodOuterMesh = new THREE.Mesh(hoodGeo, this.matIvory);
-    this.hoodOuterMesh.position.set(0, 0.025, 0.015);
+    this.hoodOuterMesh.position.set(0, 0.032, 0.015);
     this.hoodOuterMesh.castShadow = true;
     this.hoodOuterMesh.receiveShadow = true;
     head.add(this.hoodOuterMesh);
 
     this.hoodInnerMesh = new THREE.Mesh(hoodGeo, this.matHoodInner);
-    this.hoodInnerMesh.position.set(0, 0.025, 0.015);
+    this.hoodInnerMesh.position.set(0, 0.032, 0.015);
     head.add(this.hoodInnerMesh);
 
     if (trimGeo) {
       this.hoodTrimMesh = new THREE.Mesh(trimGeo, this.matGold);
-      this.hoodTrimMesh.position.set(0, 0.025, 0.015);
+      this.hoodTrimMesh.position.set(0, 0.032, 0.015);
       this.hoodTrimMesh.castShadow = true;
       head.add(this.hoodTrimMesh);
     }
@@ -1226,188 +1403,248 @@ export class BaboonRig3D {
     return head;
   }
 
+  /**
+   * LONGER, thicker furry primate arms (upper 0.36m + forearm 0.42m = 0.78m + 0.14m hand = 0.92m!)
+   * with shaggy olive-brown elbow/wrist fur tufts, leather/gold Assassin bracer, and wide
+   * 5-fingered grasping dark monkey hands capable of quadrupedal knuckle-bounding!
+   */
   _buildArm(side, bracerGoldMat) {
     const shoulder = new THREE.Group();
     shoulder.rotation.order = 'XYZ';
 
-    // Muscular Deltoid & Upper Arm (0.33m long)
-    const upperArm = makeTaperedLimbMesh(0.072, 0.056, 0.33, this.matFur, 10);
+    // Thick Muscular Furry Baboon Upper Arm (0.36m)
+    const upperArm = makeTaperedLimbMesh(0.084, 0.068, 0.36, this.matFur, 10);
     shoulder.add(upperArm);
 
-    // Ivory Assassin Short Tunic Sleeve Cap + Gold Hem Ring
+    // Shaggy upper-arm / deltoid fur tufts bursting below the shoulder
+    const deltoidTuft = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.14, 6), this.matManeLight);
+    deltoidTuft.position.set(side * 0.062, -0.10, 0.032);
+    deltoidTuft.rotation.z = side * 0.45;
+    deltoidTuft.rotation.x = PI + 0.25;
+    deltoidTuft.castShadow = true;
+    shoulder.add(deltoidTuft);
+
+    // Compact Ivory Assassin Shoulder Band + Gold Hem (keeps furry muscular arm clearly visible!)
     const sleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.086, 0.076, 0.145, 10),
+      new THREE.CylinderGeometry(0.094, 0.084, 0.115, 10),
       this.matIvory
     );
-    sleeve.position.y = -0.065;
+    sleeve.position.y = -0.055;
     sleeve.castShadow = true;
     shoulder.add(sleeve);
 
     const sleeveTrim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.077, 0.008, 6, 14),
+      new THREE.TorusGeometry(0.084, 0.008, 6, 14),
       this.matGold
     );
     sleeveTrim.rotation.x = PI * 0.5;
-    sleeveTrim.position.y = -0.136;
+    sleeveTrim.position.y = -0.112;
     shoulder.add(sleeveTrim);
 
-    // Elbow & Forearm (0.35m long)
+    // Elbow & LONGER Muscular Furry Primate Forearm (0.42m!)
     const elbow = new THREE.Group();
-    elbow.position.y = -0.33;
+    elbow.position.y = -0.36;
     elbow.rotation.order = 'XYZ';
     shoulder.add(elbow);
 
-    const forearm = makeTaperedLimbMesh(0.056, 0.044, 0.35, this.matFur, 10);
+    const forearm = makeTaperedLimbMesh(0.068, 0.050, 0.42, this.matFur, 10);
     elbow.add(forearm);
 
-    // Dark Leather Assassin Forearm Bracer
+    // Distinct Thick Olive-Brown Fur Tufts at Elbow & Upper Forearm!
+    for (let i = 0; i < 2; i++) {
+      const elbowTuft = new THREE.Mesh(
+        new THREE.ConeGeometry(0.044, 0.115, 5),
+        i === 0 ? this.matMane : this.matManeLight
+      );
+      elbowTuft.position.set(side * (0.042 + i * 0.01), -0.04 - i * 0.085, 0.046);
+      elbowTuft.rotation.x = PI + 0.55;
+      elbowTuft.rotation.z = side * 0.32;
+      elbowTuft.castShadow = true;
+      elbow.add(elbowTuft);
+    }
+
+    // Compact Dark Leather Assassin Forearm Bracer (leaves furry upper forearm & wrist tufts visible!)
     const bracer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.059, 0.050, 0.21, 10),
+      new THREE.CylinderGeometry(0.062, 0.054, 0.19, 10),
       this.matLeather
     );
-    bracer.position.y = -0.215;
+    bracer.position.y = -0.275;
     bracer.castShadow = true;
     elbow.add(bracer);
 
+    // Wrist Fur Fringe peeking out right above the monkey hand!
+    const wristFur = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.018, 6, 10), this.matMane);
+    wristFur.rotation.x = PI * 0.5;
+    wristFur.position.y = -0.382;
+    elbow.add(wristFur);
+
     // Gleaming Metallic Gold Wrist Plates (Outer Guard + Wrist Cuff — flashes on vault hand-plants!)
     const wristPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.036, 0.14, 0.072),
+      new THREE.BoxGeometry(0.036, 0.135, 0.072),
       bracerGoldMat
     );
-    wristPlate.position.set(side * 0.045, -0.225, -0.006);
+    wristPlate.position.set(side * 0.048, -0.275, -0.006);
     wristPlate.castShadow = true;
     elbow.add(wristPlate);
 
     const wristCuff = new THREE.Mesh(
-      new THREE.TorusGeometry(0.052, 0.011, 6, 14),
+      new THREE.TorusGeometry(0.055, 0.011, 6, 14),
       bracerGoldMat
     );
     wristCuff.rotation.x = PI * 0.5;
-    wristCuff.position.y = -0.312;
+    wristCuff.position.y = -0.365;
     elbow.add(wristCuff);
 
-    // Subtle Assassin Hidden-Blade Housing Rail under inner wrist
     const bladeHousing = new THREE.Mesh(
-      new THREE.BoxGeometry(0.022, 0.15, 0.018),
+      new THREE.BoxGeometry(0.022, 0.145, 0.018),
       this.matLeather
     );
-    bladeHousing.position.set(-side * 0.032, -0.22, -0.028);
+    bladeHousing.position.set(-side * 0.034, -0.27, -0.028);
     elbow.add(bladeHousing);
 
-    // Grasping Agile Primate Hand
+    // WIDE 5-FINGERED GRASPING DARK MONKEY HAND (4 distinct fingers + opposable thumb!)
     const hand = new THREE.Group();
-    hand.position.y = -0.35;
+    hand.position.y = -0.42;
     elbow.add(hand);
 
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.088, 0.038), this.matSkin);
-    palm.position.y = -0.042;
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.096, 0.042), this.matSkin);
+    palm.position.y = -0.046;
     palm.castShadow = true;
     hand.add(palm);
 
-    // Curled fingers block
-    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.065, 0.028), this.matSkin);
-    fingers.position.set(0, -0.098, -0.014);
-    fingers.rotation.x = 0.42;
-    hand.add(fingers);
+    // 4 Distinct Articulated Long Primate Fingers (knuckle-walking / grasping silhouette!)
+    for (let f = 0; f < 4; f++) {
+      const fx = lerp(-0.034, 0.034, f / 3);
+      const fLen = f === 1 || f === 2 ? 0.068 : 0.056;
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, fLen, 4, 6), this.matSkin);
+      finger.position.set(fx, -0.106 - fLen * 0.2, -0.016);
+      finger.rotation.x = 0.42;
+      finger.rotation.z = -fx * 1.8;
+      finger.castShadow = true;
+      hand.add(finger);
+    }
 
-    // Opposable Primate Thumb
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.042, 4, 6), this.matSkin);
-    thumb.position.set(-side * 0.042, -0.046, -0.018);
-    thumb.rotation.z = side * 0.55;
+    // Prominent Opposable Primate Thumb
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.052, 4, 6), this.matSkin);
+    thumb.position.set(-side * 0.054, -0.052, -0.022);
+    thumb.rotation.z = side * 0.72;
     thumb.rotation.x = 0.35;
+    thumb.castShadow = true;
     hand.add(thumb);
 
     // World anchor marker for VFX3D motion trails
     const anchor = new THREE.Object3D();
-    anchor.position.set(0, -0.07, 0);
+    anchor.position.set(0, -0.08, 0);
     hand.add(anchor);
 
     return { shoulder, elbow, hand, anchor };
   }
 
+  /**
+   * SHORTER, muscular deeply crouched baboon hind legs (thigh 0.36m + shin 0.34m) with
+   * furry calves, compact leather shin wrap, and wide grasping primate feet with prominent
+   * splayed opposable big toe (hallux)!
+   */
   _buildLeg(side) {
     const hip = new THREE.Group();
     hip.rotation.order = 'XYZ';
 
-    // Muscular Baboon Thigh (0.43m long)
-    const thigh = makeTaperedLimbMesh(0.088, 0.065, 0.43, this.matFur, 10);
+    // Powerful Muscular Furry Baboon Thigh (0.36m — shorter crouched primate proportion!)
+    const thigh = makeTaperedLimbMesh(0.098, 0.072, 0.36, this.matFur, 10);
     hip.add(thigh);
 
-    // Dark Assassin Riding Trousers / Upper Thigh Wrap
-    const upperWrap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.094, 0.078, 0.24, 10),
-      this.matFurDark
-    );
-    upperWrap.position.y = -0.12;
-    upperWrap.castShadow = true;
-    hip.add(upperWrap);
+    // Shaggy outer thigh fur tuft (authentic primate haunch silhouette!)
+    const thighTuft = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.145, 6), this.matMane);
+    thighTuft.position.set(side * 0.072, -0.14, 0.042);
+    thighTuft.rotation.x = PI + 0.35;
+    thighTuft.rotation.z = side * 0.42;
+    thighTuft.castShadow = true;
+    hip.add(thighTuft);
 
-    // Knee & Agile Shin (0.40m long)
+    // Knee & Muscular Furry Baboon Shin (0.34m)
     const knee = new THREE.Group();
-    knee.position.y = -0.43;
+    knee.position.y = -0.36;
     knee.rotation.order = 'XYZ';
     hip.add(knee);
 
-    const shin = makeTaperedLimbMesh(0.063, 0.044, 0.40, this.matFur, 10);
+    const shin = makeTaperedLimbMesh(0.068, 0.046, 0.34, this.matFur, 10);
     knee.add(shin);
 
-    // Leather Assassin Shin Greave + Gold Strap
+    // Furry Calf Tuft sticking out behind shin (clearly visible in rear Chase view!)
+    const calfTuft = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.11, 5), this.matManeLight);
+    calfTuft.position.set(side * 0.02, -0.095, 0.055);
+    calfTuft.rotation.x = PI + 0.42;
+    calfTuft.castShadow = true;
+    knee.add(calfTuft);
+
+    // Compact Leather Assassin Shin Wrap + Gold Clasp (leaves furry knee & ankle visible!)
     const greave = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.066, 0.049, 0.24, 10),
+      new THREE.CylinderGeometry(0.064, 0.050, 0.16, 10),
       this.matLeather
     );
-    greave.position.y = -0.21;
+    greave.position.y = -0.19;
     greave.castShadow = true;
     knee.add(greave);
 
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), this.matLeather);
-    kneeCap.position.set(0, -0.02, -0.025);
-    kneeCap.scale.set(0.95, 1.1, 0.7);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.054, 8, 8), this.matLeather);
+    kneeCap.position.set(0, -0.015, -0.028);
+    kneeCap.scale.set(0.95, 1.05, 0.68);
     knee.add(kneeCap);
 
     const greaveBand = new THREE.Mesh(
-      new THREE.TorusGeometry(0.063, 0.008, 6, 12),
+      new THREE.TorusGeometry(0.062, 0.008, 6, 12),
       this.matGold
     );
     greaveBand.rotation.x = PI * 0.5;
-    greaveBand.position.y = -0.11;
+    greaveBand.position.y = -0.115;
     knee.add(greaveBand);
 
-    // Grasping Primate Foot (soles at local y = -0.07 from ankle)
+    // WIDE GRASPING PRIMATE FOOT (4 articulated toes + prominent splayed opposable BIG TOE / HALLUX!)
     const foot = new THREE.Group();
-    foot.position.y = -0.40;
+    foot.position.y = -0.34;
     knee.add(foot);
 
-    const footBase = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.056, 0.20), this.matSkin);
-    footBase.position.set(0, -0.036, -0.052);
+    const footBase = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.052, 0.215), this.matSkin);
+    footBase.position.set(0, -0.032, -0.058);
     footBase.castShadow = true;
     foot.add(footBase);
 
-    // Leather Foot-Wrap Band
-    const footWrap = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.042, 0.095), this.matLeather);
-    footWrap.position.set(0, -0.022, -0.025);
+    const footWrap = new THREE.Mesh(new THREE.BoxGeometry(0.100, 0.038, 0.082), this.matLeather);
+    footWrap.position.set(0, -0.018, -0.022);
     foot.add(footWrap);
 
-    // Opposable Primate Hallux (Big Toe)
-    const hallux = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.042, 4, 6), this.matSkin);
-    hallux.position.set(-side * 0.052, -0.042, -0.085);
-    hallux.rotation.x = PI * 0.45;
-    hallux.rotation.z = side * 0.45;
+    // 4 Grasping Primate Toes extending forward
+    for (let t = 0; t < 4; t++) {
+      const tx = lerp(-0.034, 0.034, t / 3);
+      const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.044, 4, 6), this.matSkin);
+      toe.position.set(tx, -0.036, -0.175);
+      toe.rotation.x = PI * 0.48;
+      toe.rotation.z = -tx * 1.4;
+      foot.add(toe);
+    }
+
+    // Prominent Splayed Opposable Primate Hallux (Big Toe!)
+    const hallux = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.056, 4, 6), this.matSkin);
+    hallux.position.set(-side * 0.068, -0.036, -0.105);
+    hallux.rotation.x = PI * 0.46;
+    hallux.rotation.z = side * 0.68;
+    hallux.castShadow = true;
     foot.add(hallux);
 
     const anchor = new THREE.Object3D();
-    anchor.position.set(0, -0.05, -0.06);
+    anchor.position.set(0, -0.045, -0.06);
     foot.add(anchor);
 
     return { hip, knee, foot, anchor };
   }
 
   /**
-   * 7-Segment Articulated 3D Curved Baboon Tail (`tailSegs[0..6]`) ending in a lush dark fur tuft!
+   * 7-Segment Articulated Thick Furry Broken-Arch Baboon Tail (`tailSegs[0..6]`)
+   * ending in a bold multi-lobe dark fur tassel!
    */
   _buildBaboonTail(root) {
     const segs = [];
-    const segLen = 0.148;
+    const segLen = 0.165;
     let parent = root;
 
     for (let i = 0; i < 7; i++) {
@@ -1418,12 +1655,12 @@ export class BaboonRig3D {
 
       const t0 = i / 7;
       const t1 = (i + 1) / 7;
-      const r0 = lerp(0.042, 0.018, t0);
-      const r1 = lerp(0.042, 0.016, t1);
+      const r0 = lerp(0.056, 0.026, t0);
+      const r1 = lerp(0.056, 0.024, t1);
 
       const cyl = new THREE.Mesh(
         new THREE.CylinderGeometry(r1, r0, segLen, 8),
-        i >= 5 ? this.matFurDark : this.matFur
+        i >= 5 ? this.matFurDark : (i <= 1 ? this.matMane : this.matFur)
       );
       cyl.rotation.x = PI * 0.5;
       cyl.position.z = segLen * 0.5;
@@ -1431,23 +1668,37 @@ export class BaboonRig3D {
       seg.add(cyl);
 
       const joint = new THREE.Mesh(
-        new THREE.SphereGeometry(r0 * 1.02, 7, 7),
+        new THREE.SphereGeometry(r0 * 1.05, 8, 7),
         i >= 5 ? this.matFurDark : this.matFur
       );
       seg.add(joint);
 
-      // Lush Multi-Lobe Dark Fur Tuft at Tail Tip (`tailSegs[6]`)!
+      // Subtle shaggy fur tuft accents on upper arch kink for wild baboon silhouette
+      if (i === 1 || i === 2) {
+        const kinkFur = new THREE.Mesh(new THREE.ConeGeometry(r0 * 0.78, 0.085, 5), this.matManeLight);
+        kinkFur.position.set(0, r0 * 0.65, segLen * 0.55);
+        kinkFur.rotation.x = 0.65;
+        seg.add(kinkFur);
+      }
+
+      // HUGE Lush Multi-Lobe Dark Fur Tassel at Tail Tip (`tailSegs[6]`)!
       if (i === 6) {
-        const tuftMain = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.16, 7), this.matFurDark);
+        const tuftMain = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.21, 7), this.matFurDark);
         tuftMain.rotation.x = PI * 0.5;
-        tuftMain.position.z = segLen + 0.055;
+        tuftMain.position.z = segLen + 0.072;
         tuftMain.castShadow = true;
         seg.add(tuftMain);
 
-        const tuftBrush = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 7), this.matMane);
-        tuftBrush.position.z = segLen + 0.01;
-        tuftBrush.scale.set(1.0, 1.0, 1.55);
+        const tuftBrush = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 7), this.matMane);
+        tuftBrush.position.z = segLen + 0.015;
+        tuftBrush.scale.set(1.05, 1.05, 1.65);
+        tuftBrush.castShadow = true;
         seg.add(tuftBrush);
+
+        const tuftTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.13, 6), this.matManeLight);
+        tuftTip.rotation.x = PI * 0.5 + 0.25;
+        tuftTip.position.set(0, 0.016, segLen + 0.045);
+        seg.add(tuftTip);
       }
 
       segs.push(seg);
@@ -1475,7 +1726,6 @@ export class BaboonRig3D {
     ringGold.rotation.y = PI * 0.28;
     g.add(ringGold);
 
-    // 6 Orbiting Animus Diamond Shards
     const shards = [];
     for (let i = 0; i < 6; i++) {
       const shard = new THREE.Mesh(
@@ -1494,9 +1744,10 @@ export class BaboonRig3D {
   }
 
   _buildWorldCloth() {
-    // 1. Flowing Pointed Ivory-and-Crimson Assassin Cape (10 rows × 3 cols = curved 3D volume!)
-    this.capeChain = createClothChain(10, 0.125);
-    this.capeGeo = createRibbonGeometry(10, 3);
+    // 1. Agile Cropped Ezio-Style Left-Shoulder Ivory-and-Crimson Assassin Mantle (7 rows × 3 cols, ~0.53m!)
+    // Shortened & asymmetric so it NEVER hides the hunched furry back, shaggy mane, or broken-arch baboon tail!
+    this.capeChain = createClothChain(7, 0.088);
+    this.capeGeo = createRibbonGeometry(7, 3);
 
     this.capeOuterMesh = new THREE.Mesh(this.capeGeo, this.matCapeOuter);
     this.capeOuterMesh.frustumCulled = false;
@@ -1508,16 +1759,16 @@ export class BaboonRig3D {
     this.capeInnerMesh.frustumCulled = false;
     this.worldClothGroup.add(this.capeInnerMesh);
 
-    // 2. Primary Crimson Silk Waist Sash (9 rows × 2 cols, ~0.96m)
-    this.sashLChain = createClothChain(9, 0.118);
+    // 2. Primary Crimson Silk Waist Sash (9 rows × 2 cols, ~0.92m)
+    this.sashLChain = createClothChain(9, 0.114);
     this.sashLGeo = createRibbonGeometry(9, 2);
     this.sashLMesh = new THREE.Mesh(this.sashLGeo, this.matSashRibbon);
     this.sashLMesh.frustumCulled = false;
     this.sashLMesh.castShadow = true;
     this.worldClothGroup.add(this.sashLMesh);
 
-    // 3. Secondary Crimson Silk Waist Sash (9 rows × 2 cols, ~0.82m asymmetric flourish!)
-    this.sashRChain = createClothChain(9, 0.102);
+    // 3. Secondary Crimson Silk Waist Sash (9 rows × 2 cols, ~0.80m asymmetric flourish!)
+    this.sashRChain = createClothChain(9, 0.098);
     this.sashRGeo = createRibbonGeometry(9, 2);
     this.sashRMesh = new THREE.Mesh(this.sashRGeo, this.matSashRibbon);
     this.sashRMesh.frustumCulled = false;
@@ -1526,9 +1777,9 @@ export class BaboonRig3D {
   }
 
   _initPoseState() {
-    // Smoothly interpolated joint channels (radians & meters)
+    // Smoothly interpolated joint channels (true crouched primate defaults!)
     this._p = {
-      bodyY: 0.95,
+      bodyY: 0.78,
       bodyX: 0,
       bodyZ: 0,
       bodyRotX: 0,
@@ -1537,16 +1788,16 @@ export class BaboonRig3D {
       pelvisY: -0.05,
       pelvisRotX: 0,
       pelvisRotY: 0,
-      spineRotX: -0.14,
+      spineRotX: -0.62,
       spineRotY: 0,
       spineRotZ: 0,
-      headRotX: 0.08,
+      headRotX: 0.52,
       headRotY: 0,
       headRotZ: 0,
-      shLX: 0.25, shLY: 0, shLZ: -0.18, elLX: 0.55,
-      shRX: 0.25, shRY: 0, shRZ: 0.18, elRX: 0.55,
-      hipLX: 0.24, hipLZ: -0.06, kneeLX: -0.44, footLX: 0.18,
-      hipRX: 0.24, hipRZ: 0.06, kneeRX: -0.44, footRX: 0.18,
+      shLX: 0.68, shLY: 0, shLZ: -0.18, elLX: 0.18,
+      shRX: 0.42, shRY: 0, shRZ: 0.24, elRX: 0.64,
+      hipLX: 0.85, hipLZ: -0.12, kneeLX: -1.42, footLX: 0.56,
+      hipRX: 0.66, hipRZ: 0.12, kneeRX: -1.18, footRX: 0.52,
       bracerGlintL: 0,
       bracerGlintR: 0
     };
@@ -1688,26 +1939,26 @@ export class BaboonRig3D {
   _computeTargetPose(state, p, runCycle, speedRatio, t, player) {
     const T = this._t;
 
-    // Neutral agile baboon defaults
-    T.bodyY = 0.95;
+    // Neutral crouched primate defaults (forward-hunched baboon posture!)
+    T.bodyY = 0.76;
     T.bodyX = 0;
     T.bodyZ = 0;
     T.bodyRotX = 0;
     T.bodyRotY = 0;
     T.bodyRotZ = 0;
-    T.pelvisY = -0.05;
+    T.pelvisY = -0.06;
     T.pelvisRotX = 0;
     T.pelvisRotY = 0;
-    T.spineRotX = -0.16;
+    T.spineRotX = -0.60;
     T.spineRotY = 0;
     T.spineRotZ = 0;
-    T.headRotX = 0.12;
+    T.headRotX = 0.50;
     T.headRotY = 0;
     T.headRotZ = 0;
-    T.shLX = 0.24; T.shLY = 0; T.shLZ = -0.18; T.elLX = 0.62;
-    T.shRX = 0.24; T.shRY = 0; T.shRZ = 0.18; T.elRX = 0.62;
-    T.hipLX = 0.28; T.hipLZ = -0.07; T.kneeLX = -0.52; T.footLX = 0.22;
-    T.hipRX = 0.28; T.hipRZ = 0.07; T.kneeRX = -0.52; T.footRX = 0.22;
+    T.shLX = 0.65; T.shLY = 0; T.shLZ = -0.18; T.elLX = 0.35;
+    T.shRX = 0.65; T.shRY = 0; T.shRZ = 0.18; T.elRX = 0.35;
+    T.hipLX = 0.76; T.hipLZ = -0.10; T.kneeLX = -1.32; T.footLX = 0.54;
+    T.hipRX = 0.76; T.hipRZ = 0.10; T.kneeRX = -1.32; T.footRX = 0.54;
     T.bracerGlintL = 0;
     T.bracerGlintR = 0;
 
@@ -1715,134 +1966,159 @@ export class BaboonRig3D {
     // CORE 12 STATES
     // =========================================================================
     if (state === 'idle') {
+      // LOW, COILED PRIMATE CROUCH: ~41° forward-hunched spine, deeply bent athletic baboon knees,
+      // feet planted cleanly at y=0, left long muscular knuckle resting right at the stone ground!
       const breathe = Math.sin(t * 2.4);
-      const scan = Math.sin(t * 0.85) * 0.26 + Math.sin(t * 0.37) * 0.14;
+      const scan = Math.sin(t * 0.85) * 0.28 + Math.sin(t * 0.37) * 0.15;
+      T.bodyY = 0.65;
       T.pelvisY = -0.09 + breathe * 0.014;
-      T.spineRotX = -0.22 + breathe * 0.025;
-      T.spineRotY = scan * 0.28;
-      T.headRotX = 0.16 - breathe * 0.02;
+      T.spineRotX = -0.74 + breathe * 0.03; // ~42° forward-hunched primate spine!
+      T.spineRotY = scan * 0.26;
+      T.headRotX = 0.64 - breathe * 0.02;   // Head lifted forward so long dog-snout & amber eyes lead!
       T.headRotY = scan;
-      // Coiled athletic predator stance (subtle stagger)
-      T.hipLX = 0.42; T.hipLZ = -0.10; T.kneeLX = -0.76; T.footLX = 0.34;
-      T.hipRX = 0.22; T.hipRZ = 0.11; T.kneeRX = -0.52; T.footRX = 0.28;
-      // Ready Assassin arms
-      T.shLX = 0.32 + breathe * 0.04; T.shLZ = -0.22; T.elLX = 0.78;
-      T.shRX = -0.10 - breathe * 0.04; T.shRZ = 0.26; T.elRX = 0.86;
+      // Deeply crouched athletic baboon hind legs (wide grasping feet planted cleanly on stone)
+      T.hipLX = 0.98; T.hipLZ = -0.16; T.kneeLX = -1.62; T.footLX = 0.64;
+      T.hipRX = 0.78; T.hipRZ = 0.16; T.kneeRX = -1.38; T.footRX = 0.60;
+      // Left long primate arm braced straight down with knuckle resting at stone; right poised to spring!
+      T.shLX = 0.78 + breathe * 0.03; T.shLZ = -0.14; T.elLX = 0.06;
+      T.shRX = 0.44 - breathe * 0.04; T.shRZ = 0.24; T.elRX = 0.68;
       return false;
     }
 
     if (state === 'run' || state === 'sprint') {
+      // QUADRUPEDAL / KNUCKLE-BOUNDING BABOON GALLOP!
+      // Forward-hunched spine (~37°–46°), explosive hind-leg coiling & springing with zero floor clipping,
+      // and LONG muscular front arms swinging DOWN LOW to touch/push off the stone ground on alternating strides!
       const isSprint = state === 'sprint' || speedRatio > 0.88;
       const ph = runCycle;
       const s = Math.sin(ph);
       const c = Math.cos(ph);
-      const stride = isSprint ? 1.12 : 0.82;
-      const bounce = Math.abs(c) * (isSprint ? 0.09 : 0.06);
 
-      T.pelvisY = (isSprint ? -0.13 : -0.08) + bounce;
-      T.pelvisRotY = s * (isSprint ? 0.24 : 0.16);
-      T.spineRotX = isSprint ? -0.46 : -0.28;
-      T.spineRotY = -s * (isSprint ? 0.30 : 0.20);
-      T.spineRotZ = -s * 0.06;
-      T.headRotX = isSprint ? 0.36 : 0.20;
-      T.headRotY = s * 0.08;
+      // Explosive bounding arc (drops low on front-hand strike, springs high on hind-leg push!)
+      const boundLift = Math.max(0, s) * (isSprint ? 0.16 : 0.10);
+      const gatherDrop = Math.max(0, -s) * (isSprint ? 0.04 : 0.025);
 
-      // Reciprocal powerful primate leg stride
-      const lSwing = s * stride;
-      const rSwing = -s * stride;
-      T.hipLX = lSwing + (isSprint ? 0.24 : 0.14);
-      T.kneeLX = -Math.max(0.18, (c > 0 ? c * 1.45 : -c * 0.35) + (lSwing > 0 ? 0.45 : 0.35));
-      T.footLX = clamp(-T.hipLX - T.kneeLX * 0.6, -0.5, 0.5);
+      T.bodyY = (isSprint ? 0.75 : 0.76) + boundLift - gatherDrop;
+      T.pelvisY = -0.06;
+      T.pelvisRotX = s * (isSprint ? 0.20 : 0.14);
+      T.pelvisRotY = c * (isSprint ? 0.16 : 0.12);
 
-      T.hipRX = rSwing + (isSprint ? 0.24 : 0.14);
-      T.kneeRX = -Math.max(0.18, (-c > 0 ? -c * 1.45 : c * 0.35) + (rSwing > 0 ? 0.45 : 0.35));
-      T.footRX = clamp(-T.hipRX - T.kneeRX * 0.6, -0.5, 0.5);
+      // Authentic ~37°–47° forward-hunched primate spine flexing rhythmically with every bound!
+      T.spineRotX = (isSprint ? -0.82 : -0.68) + s * (isSprint ? 0.14 : 0.09);
+      T.spineRotY = -c * (isSprint ? 0.22 : 0.16);
+      T.spineRotZ = -c * 0.06;
+      T.headRotX = -T.spineRotX * 0.86 + 0.06;
+      T.headRotY = c * 0.08;
 
-      // Pumping parkour arms (opposite to legs!)
-      const armAmp = isSprint ? 1.18 : 0.85;
-      T.shLX = -s * armAmp + 0.12;
-      T.shLZ = -0.18 - Math.abs(s) * 0.08;
-      T.elLX = isSprint ? 1.38 + Math.max(0, -s) * 0.32 : 1.05;
+      const frontPhaseL = ph;
+      const frontPhaseR = ph + (isSprint ? 0.82 : PI);
+      const hindPhaseL = ph + PI;
+      const hindPhaseR = ph + PI + (isSprint ? 0.72 : PI);
 
-      T.shRX = s * armAmp + 0.12;
-      T.shRZ = 0.18 + Math.abs(s) * 0.08;
-      T.elRX = isSprint ? 1.38 + Math.max(0, s) * 0.32 : 1.05;
+      // LONG MUSCULAR FRONT ARMS swinging down low to plant knuckles & catapult off the stone!
+      const driveArm = (armPh, sideSign) => {
+        const as = Math.sin(armPh);
+        const ac = Math.cos(armPh);
+        const shX = (isSprint ? 0.68 : 0.62) + as * (isSprint ? 0.86 : 0.70);
+        const elX = clamp(0.06 + Math.max(0, -ac) * (isSprint ? 0.95 : 0.72), 0.05, 1.12);
+        const shZ = sideSign * (0.14 + Math.max(0, -as) * 0.14);
+        return { shX, shZ, elX };
+      };
+
+      const aL = driveArm(frontPhaseL, -1);
+      const aR = driveArm(frontPhaseR, 1);
+      T.shLX = aL.shX; T.shLZ = aL.shZ; T.elLX = aL.elX;
+      T.shRX = aR.shX; T.shRZ = aR.shZ; T.elRX = aR.elX;
+
+      // HIND LEGS coiling deeply under belly then springing explosively backward (clean ground contact!)
+      const driveLeg = (legPh, sideSign) => {
+        const ls = Math.sin(legPh);
+        const lc = Math.cos(legPh);
+        const hipX = (isSprint ? 0.64 : 0.60) + ls * (isSprint ? 0.86 : 0.70);
+        const kneeX = -clamp(0.62 + Math.max(0, ls) * 1.05 + Math.max(0, lc) * 0.45, 0.56, 1.84);
+        const footX = clamp(-hipX - kneeX * 0.65, -0.55, 0.65);
+        const hipZ = sideSign * (0.13 + Math.max(0, ls) * 0.08);
+        return { hipX, hipZ, kneeX, footX };
+      };
+
+      const lL = driveLeg(hindPhaseL, -1);
+      const lR = driveLeg(hindPhaseR, 1);
+      T.hipLX = lL.hipX; T.hipLZ = lL.hipZ; T.kneeLX = lL.kneeX; T.footLX = lL.footX;
+      T.hipRX = lR.hipX; T.hipRZ = lR.hipZ; T.kneeRX = lR.kneeX; T.footRX = lR.footX;
       return false;
     }
 
     if (state === 'jump') {
+      T.bodyY = 0.88;
       T.pelvisY = -0.02;
-      T.spineRotX = -0.18;
-      T.headRotX = 0.06;
-      // Lead knee driven high, trailing leg extended back
-      T.hipRX = 1.25; T.kneeRX = -1.42; T.footRX = -0.25;
-      T.hipLX = -0.42; T.kneeLX = -0.32; T.footLX = -0.35;
-      // Arms sweeping up-forward for explosive lift
-      T.shLX = 1.48; T.shLZ = -0.35; T.elLX = 0.58;
-      T.shRX = 0.72; T.shRZ = 0.35; T.elRX = 0.92;
+      T.spineRotX = -0.34;
+      T.headRotX = 0.24;
+      T.hipRX = 1.32; T.kneeRX = -1.52; T.footRX = -0.25;
+      T.hipLX = -0.38; T.kneeLX = -0.38; T.footLX = -0.35;
+      T.shLX = 1.56; T.shLZ = -0.35; T.elLX = 0.52;
+      T.shRX = 0.82; T.shRZ = 0.35; T.elRX = 0.86;
       return false;
     }
 
     if (state === 'fall') {
       const vy = safeNum(player.vy, -6);
       const fallUrgency = clamp(-vy / 18, 0, 1);
+      T.bodyY = 0.84;
       T.pelvisY = -0.04;
-      T.spineRotX = -0.24 - fallUrgency * 0.12;
-      T.headRotX = 0.28;
-      // Cat-like aerial balance arms & ready landing knees
-      T.shLX = 0.55 + fallUrgency * 0.4; T.shLZ = -0.78 - fallUrgency * 0.28; T.elLX = 0.52;
-      T.shRX = 0.55 + fallUrgency * 0.4; T.shRZ = 0.78 + fallUrgency * 0.28; T.elRX = 0.52;
-      T.hipLX = 0.65; T.hipLZ = -0.14; T.kneeLX = -1.05; T.footLX = -0.15;
-      T.hipRX = 0.38; T.hipRZ = 0.14; T.kneeRX = -0.72; T.footRX = -0.2;
+      T.spineRotX = -0.42 - fallUrgency * 0.14;
+      T.headRotX = 0.42;
+      T.shLX = 0.62 + fallUrgency * 0.38; T.shLZ = -0.78 - fallUrgency * 0.28; T.elLX = 0.48;
+      T.shRX = 0.62 + fallUrgency * 0.38; T.shRZ = 0.78 + fallUrgency * 0.28; T.elRX = 0.48;
+      T.hipLX = 0.82; T.hipLZ = -0.16; T.kneeLX = -1.25; T.footLX = -0.15;
+      T.hipRX = 0.52; T.hipRZ = 0.16; T.kneeRX = -0.92; T.footRX = -0.2;
       return false;
     }
 
     if (state === 'wallslide') {
       const wallSide = safeNum(player.wallSide, 1) >= 0 ? 1 : -1;
+      T.bodyY = 0.82;
       T.pelvisY = -0.06;
       T.bodyRotY = wallSide * 0.42;
       T.bodyRotZ = -wallSide * 0.14;
-      T.spineRotX = -0.12;
+      T.spineRotX = -0.28;
+      T.headRotX = 0.22;
       T.headRotY = -wallSide * 0.35;
-      // Wall-side arm reaches high bracing stone; outer arm balances
       if (wallSide > 0) {
         T.shRX = 2.35; T.shRZ = 0.24; T.elRX = 0.42;
-        T.shLX = 0.28; T.shLZ = -0.68; T.elLX = 0.75;
-        T.hipRX = 1.05; T.kneeRX = -1.45;
-        T.hipLX = 0.32; T.kneeLX = -0.58;
+        T.shLX = 0.36; T.shLZ = -0.68; T.elLX = 0.75;
+        T.hipRX = 1.15; T.kneeRX = -1.55;
+        T.hipLX = 0.42; T.kneeLX = -0.72;
       } else {
         T.shLX = 2.35; T.shLZ = -0.24; T.elLX = 0.42;
-        T.shRX = 0.28; T.shRZ = 0.68; T.elRX = 0.75;
-        T.hipLX = 1.05; T.kneeLX = -1.45;
-        T.hipRX = 0.32; T.kneeRX = -0.58;
+        T.shRX = 0.36; T.shRZ = 0.68; T.elRX = 0.75;
+        T.hipLX = 1.15; T.kneeLX = -1.55;
+        T.hipRX = 0.42; T.kneeRX = -0.72;
       }
       return false;
     }
 
     if (state === 'ledge_hang') {
       const sway = Math.sin(t * 2.8) * 0.05;
-      T.bodyY = 0.84;
-      T.spineRotX = 0.08 + sway;
-      T.headRotX = -0.22; // Looking up over the temple ledge rim
-      // Both arms gripping high overhead
-      T.shLX = 2.82; T.shLZ = -0.18; T.elLX = 0.24;
-      T.shRX = 2.82; T.shRZ = 0.18; T.elRX = 0.24;
-      // Legs dangling & slightly braced
-      T.hipLX = 0.28 + sway; T.kneeLX = -0.78;
-      T.hipRX = 0.12 - sway; T.kneeRX = -0.52;
+      T.bodyY = 0.78;
+      T.spineRotX = 0.04 + sway;
+      T.headRotX = -0.22;
+      T.shLX = 2.82; T.shLZ = -0.18; T.elLX = 0.22;
+      T.shRX = 2.82; T.shRZ = 0.18; T.elRX = 0.22;
+      T.hipLX = 0.38 + sway; T.kneeLX = -0.92;
+      T.hipRX = 0.22 - sway; T.kneeRX = -0.68;
       return false;
     }
 
     if (state === 'mantle') {
       const m = smooth(p > 0 ? p : 0.5);
-      T.pelvisY = lerp(-0.22, -0.06, m);
-      T.spineRotX = lerp(-0.62, -0.28, m);
-      T.headRotX = 0.28;
-      // Muscle-up push-down past hips while driving right knee up onto ledge
-      T.shLX = lerp(1.6, -0.28, m); T.shLZ = -0.26; T.elLX = lerp(1.1, 0.35, m);
-      T.shRX = lerp(1.6, -0.28, m); T.shRZ = 0.26; T.elRX = lerp(1.1, 0.35, m);
-      T.hipRX = lerp(1.38, 0.45, m); T.kneeRX = lerp(-1.65, -0.65, m);
-      T.hipLX = lerp(-0.1, 0.35, m); T.kneeLX = lerp(-0.4, -0.62, m);
+      T.bodyY = 0.78;
+      T.pelvisY = lerp(-0.20, -0.06, m);
+      T.spineRotX = lerp(-0.72, -0.44, m);
+      T.headRotX = 0.42;
+      T.shLX = lerp(1.6, -0.20, m); T.shLZ = -0.26; T.elLX = lerp(1.1, 0.35, m);
+      T.shRX = lerp(1.6, -0.20, m); T.shRZ = 0.26; T.elRX = lerp(1.1, 0.35, m);
+      T.hipRX = lerp(1.42, 0.68, m); T.kneeRX = lerp(-1.75, -1.05, m);
+      T.hipLX = lerp(0.0, 0.45, m); T.kneeLX = lerp(-0.5, -0.82, m);
       T.bracerGlintL = m < 0.6 ? 0.55 : 0;
       T.bracerGlintR = m < 0.6 ? 0.55 : 0;
       return true;
@@ -1851,11 +2127,10 @@ export class BaboonRig3D {
     if (state === 'roll') {
       const r = smoother(p > 0 ? p : (t * 2.2) % 1);
       const tuck = Math.sin(r * PI);
-      T.bodyY = 0.62 + (1 - tuck) * 0.28;
-      // Crisp forward diagonal parkour shoulder-roll!
+      T.bodyY = 0.58 + (1 - tuck) * 0.22;
       T.bodyRotX = -r * TAU;
       T.bodyRotZ = 0.28 * tuck;
-      T.spineRotX = -0.55 * tuck;
+      T.spineRotX = -0.62 * tuck;
       T.headRotX = -0.45 * tuck;
       T.hipLX = 1.68 * tuck + 0.2; T.kneeLX = -2.12 * tuck - 0.3;
       T.hipRX = 1.55 * tuck + 0.2; T.kneeRX = -2.02 * tuck - 0.3;
@@ -1865,38 +2140,35 @@ export class BaboonRig3D {
     }
 
     if (state === 'synchronize') {
-      // ICONIC ASSASSIN'S CREED EAGLE PERCH POSE!
+      // ICONIC ASSASSIN'S CREED EAGLE PERCH BABOON CROUCH!
       const scan = Math.sin(t * 1.15) * 0.46;
       const breathe = Math.sin(t * 2.1) * 0.015;
-      T.pelvisY = -0.34 + breathe;
-      T.spineRotX = -0.54;
+      T.bodyY = 0.72;
+      T.pelvisY = -0.22 + breathe;
+      T.spineRotX = -0.68;
       T.spineRotY = scan * 0.24;
-      T.headRotX = 0.44;
+      T.headRotX = 0.58;
       T.headRotY = scan;
-      // Deep perched crouch with knees splayed wide on the Eagle Beam!
-      T.hipLX = 1.48; T.hipLZ = -0.34; T.kneeLX = -2.12; T.footLX = 0.58;
-      T.hipRX = 1.36; T.hipRZ = 0.34; T.kneeRX = -1.96; T.footRX = 0.54;
-      // Left hand braced forward on perch, right forearm resting heroically across thigh!
-      T.shLX = 0.96; T.shLZ = -0.22; T.elLX = 0.28;
-      T.shRX = 0.68; T.shRZ = 0.28; T.elRX = 1.18;
+      T.hipLX = 1.54; T.hipLZ = -0.36; T.kneeLX = -2.16; T.footLX = 0.60;
+      T.hipRX = 1.42; T.hipRZ = 0.36; T.kneeRX = -2.00; T.footRX = 0.56;
+      T.shLX = 1.02; T.shLZ = -0.22; T.elLX = 0.22;
+      T.shRX = 0.72; T.shRZ = 0.28; T.elRX = 1.12;
       return false;
     }
 
     if (state === 'leap_of_faith') {
-      // ICONIC ARMS-SPREAD-WIDE EAGLE DIVE transitioning into mid-air Assassin tuck!
+      T.bodyY = 0.90;
       const lt = clamp(this._leapTimer / 1.15, 0, 1);
       if (lt < 0.62) {
         const dive = smooth(lt / 0.35);
-        // Heroic arched nose-down eagle dive with arms spread WIDE like eagle wings!
         T.bodyRotX = lerp(-0.35, -1.22, dive);
-        T.spineRotX = 0.34; // Proud arched chest!
-        T.headRotX = 0.42;  // Gaze locked straight down on the Hay Bed!
+        T.spineRotX = 0.34;
+        T.headRotX = 0.42;
         T.shLX = 0.12; T.shLZ = -1.48; T.elLX = 0.14;
         T.shRX = 0.12; T.shRZ = 1.48; T.elRX = 0.14;
         T.hipLX = -0.24; T.hipLZ = -0.12; T.kneeLX = -0.38;
         T.hipRX = -0.10; T.hipRZ = 0.12; T.kneeRX = -0.55;
       } else {
-        // Classic mid-air Assassin rotation onto back for Hay Bed landing!
         const rollBack = smooth((lt - 0.62) / 0.38);
         T.bodyRotX = lerp(-1.22, -2.55, rollBack);
         T.spineRotX = lerp(0.34, -0.35, rollBack);
@@ -1911,13 +2183,14 @@ export class BaboonRig3D {
 
     if (state === 'hay_land') {
       const r = smooth(p > 0 ? p : 0.7);
-      T.pelvisY = lerp(-0.32, -0.09, r);
-      T.spineRotX = lerp(-0.46, -0.18, r);
-      T.headRotX = 0.2;
-      T.hipLX = lerp(1.35, 0.36, r); T.kneeLX = lerp(-1.95, -0.68, r);
-      T.hipRX = lerp(1.22, 0.24, r); T.kneeRX = lerp(-1.82, -0.52, r);
-      T.shLX = lerp(0.85, 0.22, r); T.shLZ = lerp(-0.55, -0.22, r); T.elLX = 0.75;
-      T.shRX = lerp(0.85, -0.05, r); T.shRZ = lerp(0.55, 0.26, r); T.elRX = 0.85;
+      T.bodyY = 0.72;
+      T.pelvisY = lerp(-0.24, -0.10, r);
+      T.spineRotX = lerp(-0.76, -0.64, r);
+      T.headRotX = 0.54;
+      T.hipLX = lerp(1.45, 0.92, r); T.kneeLX = lerp(-2.05, -1.52, r);
+      T.hipRX = lerp(1.32, 0.74, r); T.kneeRX = lerp(-1.90, -1.28, r);
+      T.shLX = lerp(0.95, 0.80, r); T.shLZ = lerp(-0.48, -0.16, r); T.elLX = 0.25;
+      T.shRX = lerp(0.95, 0.44, r); T.shRZ = lerp(0.48, 0.24, r); T.elRX = 0.65;
       return false;
     }
 
@@ -1927,24 +2200,23 @@ export class BaboonRig3D {
 
     // 1. BACKFLIP (vs Cork): High vertical tightly-tucked backward somersault (pure X pitch, 0 twist, 0 roll!)
     if (state === 'backflip') {
+      T.bodyY = 0.88;
       if (p < 0.14) {
         const k = smooth(p / 0.14);
-        T.pelvisY = lerp(-0.26, 0.0, k);
-        T.spineRotX = lerp(-0.22, 0.34, k);
-        T.shLX = lerp(-0.55, 2.62, k); T.shLZ = -0.22; T.elLX = 0.28;
-        T.shRX = lerp(-0.55, 2.62, k); T.shRZ = 0.22; T.elRX = 0.28;
-        T.hipLX = lerp(0.92, 0.08, k); T.kneeLX = lerp(-1.5, -0.18, k);
-        T.hipRX = lerp(0.92, 0.08, k); T.kneeRX = lerp(-1.5, -0.18, k);
+        T.pelvisY = lerp(-0.22, 0.0, k);
+        T.spineRotX = lerp(-0.58, 0.34, k);
+        T.shLX = lerp(-0.45, 2.62, k); T.shLZ = -0.22; T.elLX = 0.28;
+        T.shRX = lerp(-0.45, 2.62, k); T.shRZ = 0.22; T.elRX = 0.28;
+        T.hipLX = lerp(1.12, 0.08, k); T.kneeLX = lerp(-1.75, -0.18, k);
+        T.hipRX = lerp(1.12, 0.08, k); T.kneeRX = lerp(-1.75, -0.18, k);
       } else if (p < 0.84) {
         const k = smoother((p - 0.14) / 0.70);
         const tuck = Math.sin(k * PI);
-        // Pure sagittal vertical tucked backward somersault (zero twist, zero tilt!)
         T.bodyRotX = k * TAU;
         T.bodyRotY = 0;
         T.bodyRotZ = 0;
         T.spineRotX = 0.18 - tuck * 0.65;
         T.headRotX = 0.32;
-        // Ultra-tight compact tucked knees & shins hugged to chest!
         T.hipLX = 1.94 * tuck + 0.25; T.kneeLX = -2.32 * tuck - 0.32;
         T.hipRX = 1.94 * tuck + 0.25; T.kneeRX = -2.32 * tuck - 0.32;
         T.shLX = 1.24 * tuck + 0.32; T.shLZ = -0.20; T.elLX = 1.66 * tuck + 0.25;
@@ -1952,29 +2224,31 @@ export class BaboonRig3D {
       } else {
         const k = smooth((p - 0.84) / 0.16);
         T.bodyRotX = TAU;
-        T.pelvisY = lerp(-0.04, -0.16, k);
-        T.spineRotX = -0.20;
-        T.shLX = 0.42; T.shLZ = -0.58; T.elLX = 0.58;
-        T.shRX = 0.42; T.shRZ = 0.58; T.elRX = 0.58;
-        T.hipLX = lerp(0.32, 0.62, k); T.kneeLX = lerp(-0.48, -1.02, k);
-        T.hipRX = lerp(0.32, 0.56, k); T.kneeRX = lerp(-0.48, -0.94, k);
+        T.bodyY = lerp(0.88, 0.74, k);
+        T.pelvisY = lerp(-0.04, -0.12, k);
+        T.spineRotX = lerp(-0.24, -0.62, k);
+        T.headRotX = 0.48;
+        T.shLX = 0.56; T.shLZ = -0.42; T.elLX = 0.42;
+        T.shRX = 0.56; T.shRZ = 0.42; T.elRX = 0.42;
+        T.hipLX = lerp(0.42, 0.88, k); T.kneeLX = lerp(-0.68, -1.42, k);
+        T.hipRX = lerp(0.42, 0.76, k); T.kneeRX = lerp(-0.68, -1.28, k);
       }
       return true;
     }
 
     // 2. FRONTFLIP (vs Sideflip): Tight forward cannonball pitch (-2π around X) -> shoulder-roll exit!
     if (state === 'frontflip') {
+      T.bodyY = 0.88;
       if (p < 0.12) {
         const k = smooth(p / 0.12);
-        T.pelvisY = lerp(-0.20, 0.02, k);
-        T.spineRotX = lerp(-0.22, -0.68, k);
+        T.pelvisY = lerp(-0.18, 0.02, k);
+        T.spineRotX = lerp(-0.64, -0.78, k);
         T.headRotX = -0.35 * k;
         T.shLX = lerp(2.25, 0.55, k); T.shLZ = -0.20; T.elLX = 0.68;
         T.shRX = lerp(2.25, 0.55, k); T.shRZ = 0.20; T.elRX = 0.68;
       } else if (p < 0.78) {
         const k = smoother((p - 0.12) / 0.66);
         const tuck = Math.sin(k * PI);
-        // Pure forward cannonball pitch (-2π around X, zero yaw/roll!)
         T.bodyRotX = -k * TAU;
         T.bodyRotY = 0;
         T.bodyRotZ = 0;
@@ -1985,16 +2259,16 @@ export class BaboonRig3D {
         T.shLX = 1.38 * tuck + 0.22; T.shLZ = -0.18; T.elLX = 1.72 * tuck + 0.25;
         T.shRX = 1.38 * tuck + 0.22; T.shRZ = 0.18; T.elRX = 1.72 * tuck + 0.25;
       } else {
-        // Crisp diagonal parkour shoulder-roll exit!
         const k = smooth((p - 0.78) / 0.22);
         T.bodyRotX = -TAU - Math.sin(k * PI) * 0.45;
         T.bodyRotZ = Math.sin(k * PI) * 0.34;
-        T.pelvisY = lerp(-0.10, -0.26, k);
-        T.spineRotX = -0.52;
-        T.shLX = 0.85; T.shLZ = -0.34; T.elLX = 1.15;
-        T.shRX = 0.65; T.shRZ = 0.34; T.elRX = 1.05;
-        T.hipLX = lerp(0.55, 0.96, k); T.kneeLX = lerp(-0.85, -1.42, k);
-        T.hipRX = lerp(0.65, 1.08, k); T.kneeRX = lerp(-0.92, -1.48, k);
+        T.bodyY = lerp(0.88, 0.74, k);
+        T.pelvisY = lerp(-0.08, -0.16, k);
+        T.spineRotX = -0.68;
+        T.shLX = 0.85; T.shLZ = -0.34; T.elLX = 0.95;
+        T.shRX = 0.65; T.shRZ = 0.34; T.elRX = 0.85;
+        T.hipLX = lerp(0.55, 1.02, k); T.kneeLX = lerp(-0.85, -1.52, k);
+        T.hipRX = lerp(0.65, 1.12, k); T.kneeRX = lerp(-0.92, -1.58, k);
       }
       return true;
     }
@@ -2002,10 +2276,11 @@ export class BaboonRig3D {
     // 3. SIDEFLIP (vs Frontflip): Unmistakable 3D SIDEWAYS LATERAL BARREL-ROLL (±2π around Z, body turned sideways!)
     if (state === 'sideflip') {
       const dir = safeNum(player.sideflipDir, 1) >= 0 ? 1 : -1;
+      T.bodyY = 0.88;
       if (p < 0.12) {
         const k = smooth(p / 0.12);
-        T.pelvisY = lerp(-0.22, 0.0, k);
-        T.bodyRotY = lerp(0, dir * 1.32, k); // Immediately pivots sideways (~76°)!
+        T.pelvisY = lerp(-0.18, 0.0, k);
+        T.bodyRotY = lerp(0, dir * 1.32, k);
         T.bodyRotZ = lerp(0, dir * 0.24, k);
         T.bodyRotX = 0;
         T.shLX = 1.45; T.shLZ = -0.82; T.elLX = 0.45;
@@ -2013,13 +2288,11 @@ export class BaboonRig3D {
       } else if (p < 0.84) {
         const k = smoother((p - 0.12) / 0.72);
         const tuck = Math.sin(k * PI);
-        // Pure 360° LATERAL BARREL-ROLL around Z (±2π) with body held cleanly sideways — zero forward pitch!
         T.bodyRotZ = lerp(dir * 0.24, dir * TAU, k);
         T.bodyRotY = dir * 1.32;
         T.bodyRotX = 0;
         T.spineRotX = -0.32 * tuck;
         T.spineRotZ = dir * 0.26 * tuck;
-        // Knees hugged tightly across belly & arms clamped across shins in sideways barrel tuck!
         T.hipLX = 1.82 * tuck + 0.26; T.hipLZ = -0.36 * tuck; T.kneeLX = -2.22 * tuck - 0.30;
         T.hipRX = 1.82 * tuck + 0.26; T.hipRZ = 0.36 * tuck; T.kneeRX = -2.22 * tuck - 0.30;
         T.shLX = 1.18 * tuck + 0.18; T.shLY = 0.28 * tuck; T.shLZ = -0.38 * tuck - 0.15; T.elLX = 1.86 * tuck + 0.24;
@@ -2029,11 +2302,13 @@ export class BaboonRig3D {
         T.bodyRotZ = dir * TAU;
         T.bodyRotY = lerp(dir * 1.32, 0, k);
         T.bodyRotX = 0;
-        T.pelvisY = lerp(-0.04, -0.16, k);
-        T.shLX = 0.32; T.shLZ = -0.86; T.elLX = 0.52;
-        T.shRX = 0.32; T.shRZ = 0.86; T.elRX = 0.52;
-        T.hipLX = 0.52; T.kneeLX = -0.88;
-        T.hipRX = 0.42; T.kneeRX = -0.76;
+        T.bodyY = lerp(0.88, 0.74, k);
+        T.pelvisY = lerp(-0.04, -0.12, k);
+        T.spineRotX = -0.58;
+        T.shLX = 0.48; T.shLZ = -0.68; T.elLX = 0.45;
+        T.shRX = 0.48; T.shRZ = 0.68; T.elRX = 0.45;
+        T.hipLX = 0.72; T.kneeLX = -1.24;
+        T.hipRX = 0.62; T.kneeRX = -1.10;
       }
       return true;
     }
@@ -2041,29 +2316,24 @@ export class BaboonRig3D {
     // 4. KONG VAULT (vs Thief): HEAD-FIRST HORIZONTAL SUPERMAN DIVE -> Two-Hand Plant -> High Catapult!
     if (state === 'kong') {
       if (p < 0.42) {
-        // Completely flat HEAD-FIRST horizontal Superman dive (~ -88°)!
         const k = smooth(p / 0.42);
-        T.bodyY = lerp(0.95, 1.14, k);
-        T.bodyRotX = lerp(-0.52, -1.54, k); // Flat horizontal head-first dive!
+        T.bodyY = lerp(0.82, 1.08, k);
+        T.bodyRotX = lerp(-0.52, -1.54, k);
         T.spineRotX = 0.30 * k;
-        T.headRotX = 0.82 * k; // Peering intensely forward over both outstretched arms!
-        // BOTH arms thrust straight forward/down in parallel to plant firmly on altar!
+        T.headRotX = 0.82 * k;
         T.shLX = lerp(1.35, 2.56, k); T.shLZ = -0.12; T.elLX = lerp(0.38, 0.06, k);
         T.shRX = lerp(1.35, 2.56, k); T.shRZ = 0.12; T.elRX = lerp(0.38, 0.06, k);
-        // BOTH legs stretched straight BACK behind the hips like Superman!
         T.hipLX = lerp(0.08, -0.34, k); T.kneeLX = lerp(-0.22, -0.08, k);
         T.hipRX = lerp(0.08, -0.28, k); T.kneeRX = lerp(-0.22, -0.10, k);
-        // Blazing dual gold bracer flash on two-hand plant!
         const glint = p > 0.14 ? 1.0 : 0.45;
         T.bracerGlintL = glint;
         T.bracerGlintR = glint;
       } else if (p < 0.74) {
-        // Explosive TWO-HAND CATAPULT: arms whip far BACK while knees shoot forward BETWEEN arms!
         const k = smoother((p - 0.42) / 0.32);
-        T.bodyY = lerp(1.14, 1.06, k);
+        T.bodyY = lerp(1.08, 1.00, k);
         T.bodyRotX = lerp(-1.54, -0.14, k);
-        T.spineRotX = lerp(0.30, -0.36, k);
-        T.headRotX = lerp(0.82, 0.22, k);
+        T.spineRotX = lerp(0.30, -0.44, k);
+        T.headRotX = lerp(0.82, 0.34, k);
         T.shLX = lerp(2.56, -1.26, k); T.shLZ = lerp(-0.12, -0.56, k); T.elLX = lerp(0.06, 0.42, k);
         T.shRX = lerp(2.56, -1.26, k); T.shRZ = lerp(0.12, 0.56, k); T.elRX = lerp(0.06, 0.42, k);
         const tuck = Math.sin(k * PI);
@@ -2072,22 +2342,23 @@ export class BaboonRig3D {
         T.bracerGlintL = (1 - k) * 0.95;
         T.bracerGlintR = (1 - k) * 0.95;
       } else {
-        // High-arc superhero catapult exit!
         const k = smooth((p - 0.74) / 0.26);
+        T.bodyY = lerp(1.00, 0.76, k);
         T.bodyRotX = lerp(-0.14, -0.22, k);
-        T.spineRotX = -0.24;
-        T.shLX = lerp(-1.26, 0.52, k); T.shLZ = lerp(-0.56, -0.34, k); T.elLX = 0.68;
-        T.shRX = lerp(-1.26, 0.68, k); T.shRZ = lerp(0.56, 0.34, k); T.elRX = 0.68;
-        T.hipLX = lerp(1.64, 0.44, k); T.kneeLX = lerp(-0.52, -0.66, k);
-        T.hipRX = lerp(1.74, 0.88, k); T.kneeRX = lerp(-0.46, -0.88, k);
+        T.spineRotX = lerp(-0.44, -0.62, k);
+        T.headRotX = 0.48;
+        T.shLX = lerp(-1.26, 0.62, k); T.shLZ = lerp(-0.56, -0.28, k); T.elLX = 0.52;
+        T.shRX = lerp(-1.26, 0.74, k); T.shRZ = lerp(0.56, 0.28, k); T.elRX = 0.52;
+        T.hipLX = lerp(1.64, 0.68, k); T.kneeLX = lerp(-0.52, -1.16, k);
+        T.hipRX = lerp(1.74, 0.92, k); T.kneeRX = lerp(-0.46, -1.32, k);
       }
       return true;
     }
 
     // 5. REVERSE VAULT (vs Gainer): HAND-PLANTED 360° VERTICAL-AXIS PIROUETTE / BREAKDANCE FLAIR VAULT!
     if (state === 'reverse') {
+      T.bodyY = 0.88;
       if (p < 0.20) {
-        // Approach & crisp hand-plant pivot beside hip!
         const k = smooth(p / 0.20);
         T.bodyRotY = lerp(0, 0.98, k);
         T.bodyRotX = lerp(-0.15, 0.26, k);
@@ -2100,115 +2371,108 @@ export class BaboonRig3D {
       } else if (p < 0.84) {
         const k = smoother((p - 0.20) / 0.64);
         const arc = Math.sin(k * PI);
-        // Full 360° vertical-axis pirouette with dramatic sideways breakdance FLAIR straddle!
         T.bodyRotY = lerp(0.98, TAU, k);
         T.bodyRotZ = arc * 1.22;
         T.bodyRotX = arc * 0.40;
-        T.bodyY = 0.95 + arc * 0.24;
+        T.bodyY = 0.88 + arc * 0.24;
         T.spineRotX = -0.18 * arc;
         T.headRotY = -0.48 * arc;
-        // Pivoting hand drives off altar while free arm whips wide!
         T.shRX = lerp(1.82, -0.48, k); T.shRZ = lerp(0.54, 1.38, arc); T.elRX = 0.12;
         T.shLX = lerp(1.42, 0.35, k); T.shLZ = -1.46 * arc - 0.25; T.elLX = 0.28;
-        // Wide helicopter / breakdance flair straddle sweeping high overhead!
         T.hipLX = 1.72 * arc + 0.25; T.hipLZ = -0.82 * arc; T.kneeLX = -0.16 * arc - 0.12;
         T.hipRX = 1.48 * arc + 0.20; T.hipRZ = 0.86 * arc; T.kneeRX = -0.18 * arc - 0.12;
         T.bracerGlintR = Math.max(0, 1 - k * 1.35);
         T.bracerGlintL = Math.max(0, 0.92 - k * 1.35);
       } else {
         const k = smooth((p - 0.84) / 0.16);
+        T.bodyY = lerp(0.88, 0.74, k);
         T.bodyRotY = TAU;
         T.bodyRotZ = 0;
         T.bodyRotX = -0.16 * k;
-        T.shLX = 0.38; T.shLZ = -0.52; T.elLX = 0.62;
-        T.shRX = 0.38; T.shRZ = 0.52; T.elRX = 0.62;
-        T.hipLX = 0.48; T.kneeLX = -0.82;
-        T.hipRX = 0.38; T.kneeRX = -0.72;
+        T.spineRotX = -0.58;
+        T.shLX = 0.52; T.shLZ = -0.46; T.elLX = 0.48;
+        T.shRX = 0.52; T.shRZ = 0.46; T.elRX = 0.48;
+        T.hipLX = 0.72; T.kneeLX = -1.24;
+        T.hipRX = 0.62; T.kneeRX = -1.12;
       }
       return true;
     }
 
     // 6. GAINER (vs Reverse): ZERO-HAND-PLANT WIDE FORWARD-FLYING LAID-OUT MOON-KICK BACKFLIP!
     if (state === 'gainer') {
-      // Explicitly zero hand-plant glint & zero yaw/roll — pure soaring open crescent!
+      T.bodyY = 0.90;
       T.bracerGlintL = 0;
       T.bracerGlintR = 0;
       T.bodyRotY = 0;
       T.bodyRotZ = 0;
       if (p < 0.22) {
-        // Violent SKYWARD MOON-KICK takeoff!
         const k = smooth(p / 0.22);
         T.bodyRotX = lerp(-0.15, 0.50, k);
-        T.spineRotX = lerp(-0.08, 0.66, k); // Huge heroic open backbend crescent!
+        T.spineRotX = lerp(-0.24, 0.66, k);
         T.headRotX = 0.48 * k;
-        // Lead right leg kicks STRAIGHT SKYWARD while left leg stretches far behind (giant scissor split!)
         T.hipRX = lerp(0.65, 2.46, k); T.kneeRX = lerp(-0.42, -0.06, k); T.footRX = -0.42;
         T.hipLX = lerp(0.10, -1.02, k); T.kneeLX = -0.18;
-        // Both arms thrown WIDE OPEN like eagle wings!
         T.shLX = lerp(0.55, 1.90, k); T.shLZ = lerp(-0.35, -1.52, k); T.elLX = 0.16;
         T.shRX = lerp(0.55, 1.90, k); T.shRZ = lerp(0.35, 1.52, k); T.elRX = 0.16;
       } else if (p < 0.84) {
-        // Full open laid-out +2π backward crescent somersault while soaring far forward!
         const k = smoother((p - 0.22) / 0.62);
         const arc = Math.sin(k * PI);
         T.bodyRotX = lerp(0.50, TAU, k);
-        T.spineRotX = 0.62 * arc; // Iconic wide open backbend layout!
+        T.spineRotX = 0.62 * arc;
         T.headRotX = 0.46 * arc;
-        // Wide-spread soaring eagle wings!
         T.shLX = 0.48 * arc + 0.25; T.shLZ = -1.52 * arc - 0.36; T.elLX = 0.16;
         T.shRX = 0.48 * arc + 0.25; T.shRZ = 1.52 * arc + 0.36; T.elRX = 0.16;
-        // Dramatic extended moon-kick scissor legs!
         T.hipRX = lerp(2.46, 0.32, k); T.kneeRX = lerp(-0.06, -0.58, k);
         T.hipLX = lerp(-1.02, 0.72, k); T.kneeLX = lerp(-0.18, -0.72, k);
       } else {
         const k = smooth((p - 0.84) / 0.16);
+        T.bodyY = lerp(0.90, 0.74, k);
         T.bodyRotX = TAU;
-        T.spineRotX = -0.20;
-        T.shLX = 0.35; T.shLZ = -0.68; T.elLX = 0.55;
-        T.shRX = 0.35; T.shRZ = 0.68; T.elRX = 0.55;
-        T.hipLX = 0.54; T.kneeLX = -0.88;
-        T.hipRX = 0.40; T.kneeRX = -0.74;
+        T.spineRotX = -0.56;
+        T.shLX = 0.48; T.shLZ = -0.56; T.elLX = 0.48;
+        T.shRX = 0.48; T.shRZ = 0.56; T.elRX = 0.48;
+        T.hipLX = 0.76; T.kneeLX = -1.28;
+        T.hipRX = 0.64; T.kneeRX = -1.14;
       }
       return true;
     }
 
     // 7. CORK (vs Backflip): EXTENDED DIAGONAL J-STEP TWISTING ROCKET (LONG LAYOUT + 360° LONGITUDINAL SPIN!)
     if (state === 'cork') {
+      T.bodyY = 0.90;
       if (p < 0.18) {
-        // Explosive diagonal J-step whip — straight lead leg kicks diagonally skyward!
         const k = smooth(p / 0.18);
         T.bodyRotY = lerp(0, 0.64, k);
         T.bodyRotZ = lerp(0, 0.56, k);
         T.bodyRotX = lerp(0, 0.38, k);
+        T.spineRotX = lerp(-0.38, 0.12, k);
         T.hipRX = lerp(0.4, 2.14, k); T.hipRZ = 0.48 * k; T.kneeRX = -0.10;
         T.hipLX = -0.56 * k; T.kneeLX = -0.18;
         T.shLX = 1.95 * k; T.shLZ = -0.96 * k; T.elLX = 0.30;
         T.shRX = 1.68 * k; T.shRZ = 0.88 * k; T.elRX = 0.30;
       } else if (p < 0.88) {
-        // LONG FULLY-EXTENDED LAYOUT ROCKET (zero knee tuck!) spinning 360° longitudinally off-axis!
         const k = smoother((p - 0.18) / 0.70);
         const mid = Math.sin(k * PI);
         T.bodyRotX = lerp(0.38, TAU, k);
         T.bodyRotY = lerp(0.64, TAU, k);
         T.bodyRotZ = 0.56 * (1 - k) + mid * 0.84;
-        T.spineRotX = 0.18 * mid; // Long stretched aerodynamic rocket spine!
-        // Arms hugged TIGHT crossed across chest for rapid longitudinal twist!
+        T.spineRotX = 0.18 * mid;
         T.shLX = 0.64 * mid + 0.22; T.shLY = 0.52 * mid; T.shLZ = 0.44 * mid - 0.10; T.elLX = 2.12 * mid + 0.30;
         T.shRX = 0.64 * mid + 0.22; T.shRY = -0.52 * mid; T.shRZ = -0.44 * mid + 0.10; T.elRX = 2.12 * mid + 0.30;
-        // Razor-straight pencil-layout crossed legs (total silhouette opposite of tucked Backflip!)
         T.hipLX = 0.08 * mid + 0.04; T.hipLZ = 0.16 * mid; T.kneeLX = -0.06 * mid - 0.06;
         T.hipRX = 0.14 * mid + 0.06; T.hipRZ = -0.16 * mid; T.kneeRX = -0.08 * mid - 0.06;
       } else {
         const k = smooth((p - 0.88) / 0.12);
+        T.bodyY = lerp(0.90, 0.74, k);
         T.bodyRotX = TAU;
         T.bodyRotY = TAU;
         T.bodyRotZ = 0;
-        T.pelvisY = lerp(-0.04, -0.18, k);
-        T.spineRotX = -0.24;
-        T.shLX = 0.35; T.shLZ = -0.92; T.elLX = 0.45;
-        T.shRX = 0.35; T.shRZ = 0.92; T.elRX = 0.45;
-        T.hipLX = 0.52; T.kneeLX = -0.92;
-        T.hipRX = 0.42; T.kneeRX = -0.78;
+        T.pelvisY = lerp(-0.04, -0.14, k);
+        T.spineRotX = -0.58;
+        T.shLX = 0.48; T.shLZ = -0.68; T.elLX = 0.45;
+        T.shRX = 0.48; T.shRZ = 0.68; T.elRX = 0.45;
+        T.hipLX = 0.76; T.kneeLX = -1.28;
+        T.hipRX = 0.64; T.kneeRX = -1.16;
       }
       return true;
     }
@@ -2216,52 +2480,47 @@ export class BaboonRig3D {
     // 8. THIEF VAULT (vs Kong): FEET-FIRST RECLINED (~38°) SPEED-HURDLE (BOTH LEGS STRAIGHT AHEAD, ONE trailing hand!)
     if (state === 'thief') {
       if (p < 0.30) {
-        // Exact visual opposite of Kong: torso reclines CLEARLY BACKWARD (+0.66 rad ≈ 38°) while BOTH legs shoot STRAIGHT AHEAD!
         const k = smooth(p / 0.30);
-        T.bodyY = lerp(0.95, 0.84, k); // Ultra-low flat ground-skimming speed-hurdle profile!
-        T.bodyRotX = lerp(0.06, 0.66, k); // Reclined backward seated hurdle posture (~38°)!
+        T.bodyY = lerp(0.76, 0.78, k);
+        T.bodyRotX = lerp(0.06, 0.66, k);
         T.bodyRotY = lerp(0, 0.34, k);
         T.bodyRotZ = lerp(0, -0.18, k);
         T.spineRotX = -0.10;
-        T.headRotX = -0.34; // Eyes locked forward over outstretched toes!
+        T.headRotX = -0.34;
         T.headRotY = -0.28 * k;
-        // BOTH LEGS EXTENDED STRAIGHT FORWARD ahead of body skimming the stone rail!
         T.hipLX = lerp(0.55, 1.38, k); T.kneeLX = lerp(-0.35, -0.08, k); T.footLX = 0.24;
         T.hipRX = lerp(0.40, 1.24, k); T.kneeRX = lerp(-0.35, -0.10, k); T.footRX = 0.22;
-        // ONE trailing hand (Right) reaches straight BEHIND hip to tap the rail!
         T.shRX = lerp(0.1, -1.16, k); T.shRZ = 0.40; T.elRX = 0.08;
         T.shLX = lerp(0.5, 1.06, k); T.shLZ = -0.58; T.elLX = 0.52;
         T.bracerGlintR = 1.0;
         T.bracerGlintL = 0;
       } else if (p < 0.72) {
-        // Seamless mid-hurdle hand-swap: legs stay straight ahead while trailing hand swaps R -> L behind hip!
         const k = smoother((p - 0.30) / 0.42);
-        T.bodyY = 0.84 + Math.sin(k * PI) * 0.05;
+        T.bodyY = 0.78 + Math.sin(k * PI) * 0.05;
         T.bodyRotX = lerp(0.66, 0.48, k);
         T.bodyRotY = lerp(0.34, -0.34, k);
         T.bodyRotZ = lerp(-0.18, 0.18, k);
+        T.spineRotX = -0.10;
         T.headRotX = -0.28;
         T.headRotY = lerp(-0.28, 0.26, k);
-        // Legs stay laser-straight & sleek ahead of the hips!
         T.hipLX = lerp(1.38, 1.22, k); T.kneeLX = lerp(-0.08, -0.14, k);
         T.hipRX = lerp(1.24, 1.40, k); T.kneeRX = lerp(-0.10, -0.08, k);
-        // Hand swap: Right swings up-forward, Left reaches straight BEHIND hip to push off!
         T.shRX = lerp(-1.16, 1.10, k); T.shRZ = lerp(0.40, 0.52, k); T.elRX = lerp(0.08, 0.54, k);
         T.shLX = lerp(1.06, -1.18, k); T.shLZ = lerp(-0.58, -0.40, k); T.elLX = lerp(0.52, 0.08, k);
         T.bracerGlintR = Math.max(0, 1 - k * 2.2);
         T.bracerGlintL = clamp((k - 0.22) * 1.9, 0, 1);
       } else {
-        // Silky low-profile speed-preserving sprint touchdown!
         const k = smooth((p - 0.72) / 0.28);
-        T.bodyY = lerp(0.84, 0.95, k);
-        T.bodyRotX = lerp(0.48, -0.30, k);
+        T.bodyY = lerp(0.78, 0.74, k);
+        T.bodyRotX = lerp(0.48, -0.12, k);
         T.bodyRotY = lerp(-0.34, 0, k);
         T.bodyRotZ = lerp(0.18, 0, k);
-        T.spineRotX = -0.38;
-        T.shLX = lerp(-1.18, 0.58, k); T.shLZ = -0.22; T.elLX = 1.08;
-        T.shRX = lerp(1.10, -0.38, k); T.shRZ = 0.22; T.elRX = 1.08;
-        T.hipLX = lerp(1.22, 0.38, k); T.kneeLX = lerp(-0.14, -0.68, k);
-        T.hipRX = lerp(1.40, 0.88, k); T.kneeRX = lerp(-0.08, -0.96, k);
+        T.spineRotX = -0.64;
+        T.headRotX = 0.52;
+        T.shLX = lerp(-1.18, 0.64, k); T.shLZ = -0.20; T.elLX = 0.45;
+        T.shRX = lerp(1.10, 0.18, k); T.shRZ = 0.20; T.elRX = 0.65;
+        T.hipLX = lerp(1.22, 0.64, k); T.kneeLX = lerp(-0.14, -1.12, k);
+        T.hipRX = lerp(1.40, 0.92, k); T.kneeRX = lerp(-0.08, -1.36, k);
       }
       return true;
     }
@@ -2297,30 +2556,32 @@ export class BaboonRig3D {
     this.legR.knee.rotation.set(P.kneeRX, 0, 0);
     this.legR.foot.rotation.set(P.footRX, 0, 0);
 
-    // Dynamic Split-Coattail Panels (automatically clear moving thighs & flare with speed!)
+    // Dynamic Split-Coattail Panels (automatically clear moving thighs & flare wide off the baboon rump!)
     const windLift = speedRatio * 0.28;
-    const flClear = Math.max(0, P.hipLX) * 0.65;
-    const frClear = Math.max(0, P.hipRX) * 0.65;
-    const blClear = Math.max(0, -P.hipLX) * 0.55;
-    const brClear = Math.max(0, -P.hipRX) * 0.55;
+    const flClear = Math.max(0, P.hipLX) * 0.55;
+    const frClear = Math.max(0, P.hipRX) * 0.55;
+    const blClear = Math.max(0, -P.hipLX) * 0.45;
+    const brClear = Math.max(0, -P.hipRX) * 0.45;
 
-    this.coattails.frontL.rotation.x = 0.14 + flClear;
-    this.coattails.frontL.rotation.z = -0.08 - flClear * 0.18;
-    this.coattails.frontR.rotation.x = 0.14 + frClear;
-    this.coattails.frontR.rotation.z = 0.08 + frClear * 0.18;
+    this.coattails.frontL.rotation.x = 0.18 + flClear;
+    this.coattails.frontL.rotation.z = -0.10 - flClear * 0.16;
+    this.coattails.frontR.rotation.x = 0.18 + frClear;
+    this.coattails.frontR.rotation.z = 0.10 + frClear * 0.16;
 
-    this.coattails.backL.rotation.x = -0.18 - windLift - blClear;
-    this.coattails.backL.rotation.z = -0.06 - windLift * 0.15;
-    this.coattails.backR.rotation.x = -0.18 - windLift - brClear;
-    this.coattails.backR.rotation.z = 0.06 + windLift * 0.15;
+    this.coattails.backL.rotation.x = -0.14 - windLift - blClear;
+    this.coattails.backL.rotation.z = -0.22 - windLift * 0.18;
+    this.coattails.backR.rotation.x = -0.14 - windLift - brClear;
+    this.coattails.backR.rotation.z = 0.22 + windLift * 0.18;
   }
 
   /**
-   * Drives the 7-segment articulated 3D curved baboon tail dynamically per state!
+   * Drives the iconic 7-segment Papio Baboon "BROKEN-ARCH" (Inverted-J) Tail!
+   * Note: tail segments extend along +Z, so rx < 0 shoots SHARPLY UPWARD (+Y),
+   * and rx > 0 kinks/arches dramatically DOWNWARD (-Y) into the unmistakable baboon hook!
    */
   _updateBaboonTail(state, p, runCycle, speedRatio, t) {
-    // Classic olive baboon "arched broken-stick" base curve (base rises up, mid arches, tip droops/curls)
-    const basePitch = [0.46, 0.34, 0.12, -0.28, -0.34, -0.24, -0.14];
+    // Seg 0..1 shoot sharply UP (+56° -> +69°), Seg 2..6 kink boldly DOWNWARD in an inverted-J hook!
+    const basePitch = [-0.98, -0.22, 0.68, 0.72, 0.52, 0.32, 0.18];
     const segs = this.tailSegs;
 
     for (let i = 0; i < segs.length; i++) {
@@ -2329,34 +2590,35 @@ export class BaboonRig3D {
       let ry = 0;
 
       if (state === 'idle') {
-        rx += Math.sin(t * 2.1 - f * 1.8) * 0.08;
-        ry = Math.sin(t * 1.65 - f * 2.1) * (0.14 + f * 0.12);
+        rx += Math.sin(t * 2.2 - f * 1.8) * 0.08;
+        ry = Math.sin(t * 1.75 - f * 2.1) * (0.14 + f * 0.14);
       } else if (state === 'run' || state === 'sprint') {
-        const flat = state === 'sprint' ? 0.68 : 0.45;
-        rx = lerp(rx, 0.06 - f * 0.08, flat) + Math.cos(runCycle - f * 1.6) * 0.08;
-        ry = Math.sin(runCycle - f * 1.9) * (0.18 + speedRatio * 0.10);
+        // Keep the unmistakable raised-then-hooked baboon broken-arch pumping with every quadrupedal bound!
+        const stretch = state === 'sprint' ? 0.30 : 0.18;
+        rx = lerp(basePitch[i], basePitch[i] * 0.72, stretch) + Math.sin(runCycle - f * 1.8) * (0.12 + f * 0.08);
+        ry = Math.cos(runCycle - f * 2.0) * (0.20 + speedRatio * 0.10);
       } else if (state === 'kong' || state === 'thief' || state === 'leap_of_faith') {
-        // Streams straight & taut like a feathered rudder behind the horizontal/diving assassin!
-        rx = lerp(0.05, -0.04, f) + Math.sin(t * 14 - f * 2.8) * 0.06;
-        ry = Math.sin(t * 11 - f * 2.5) * 0.09;
+        // Bold high-arch rudder streaming behind the horizontal vault/dive!
+        rx = lerp(basePitch[i] * 0.45, -0.12 + f * 0.22, 0.55) + Math.sin(t * 14 - f * 2.8) * 0.08;
+        ry = Math.sin(t * 11 - f * 2.5) * 0.12;
       } else if (state === 'reverse' || state === 'cork') {
-        // Dramatic helical whip trailing the 360° spin!
+        // Wild helical arched baboon tail whip trailing the 360° spin!
         const whip = Math.sin(p * PI);
-        rx = lerp(0.28, -0.18, f) + Math.cos(p * TAU - f * 1.5) * 0.22 * whip;
-        ry = (state === 'cork' ? -0.42 : 0.46) * whip * (0.4 + f * 0.8);
+        rx = basePitch[i] * 0.65 + Math.cos(p * TAU - f * 1.5) * 0.28 * whip;
+        ry = (state === 'cork' ? -0.52 : 0.56) * whip * (0.45 + f * 0.85);
       } else if (state === 'backflip' || state === 'frontflip' || state === 'sideflip' || state === 'gainer') {
-        // Arches cleanly along the acrobatic rotation!
-        const sign = state === 'frontflip' ? -1 : 1;
-        rx = sign * (0.28 + f * 0.14) * Math.sin(p * PI);
-        ry = state === 'sideflip' ? Math.sin(p * PI) * 0.35 : Math.sin(t * 8 - f) * 0.1;
+        // Dramatic broken-arch whip amplifying the acrobatic rotation!
+        const sign = state === 'frontflip' ? 1 : -1;
+        rx = basePitch[i] * 0.62 + sign * (0.26 + f * 0.16) * Math.sin(p * PI);
+        ry = state === 'sideflip' ? Math.sin(p * PI) * 0.45 : Math.sin(t * 9 - f) * 0.14;
       } else if (state === 'synchronize') {
-        // Graceful windswept banner curl behind the Eagle Perch!
-        rx = basePitch[i] * 0.72 + Math.sin(t * 4.2 - f * 2.2) * 0.12;
-        ry = 0.22 + Math.sin(t * 3.1 - f * 2.4) * 0.24;
+        // Regal perched baboon broken-arch swaying proudly in high-altitude temple wind!
+        rx = basePitch[i] * 0.96 + Math.sin(t * 4.0 - f * 2.2) * 0.10;
+        ry = 0.24 + Math.sin(t * 3.1 - f * 2.4) * 0.26;
       } else {
         // Jump / Fall / Wallslide / Ledge / Mantle
-        rx = basePitch[i] * 0.65 + Math.sin(t * 6.0 - f * 2.0) * 0.1;
-        ry = Math.sin(t * 4.8 - f * 2.0) * 0.16;
+        rx = basePitch[i] * 0.82 + Math.sin(t * 6.0 - f * 2.0) * 0.11;
+        ry = Math.sin(t * 4.8 - f * 2.0) * 0.18;
       }
 
       segs[i].rotation.x = rx;
@@ -2373,7 +2635,7 @@ export class BaboonRig3D {
     // 1. Glowing Eyes: Golden-Amber -> Electric Animus Cyan (#38f6ff) in Eagle Vision!
     this.matEyeGlow.color.lerpColors(C.eyeAmber, C.eyeCyan, ev);
     this.matEyeGlow.emissive.lerpColors(C.eyeAmberEm, C.eyeCyan, ev);
-    this.matEyeGlow.emissiveIntensity = lerp(1.45, 2.75, ev) + Math.sin(t * 6) * 0.12;
+    this.matEyeGlow.emissiveIntensity = lerp(1.5, 2.8, ev) + Math.sin(t * 6) * 0.12;
 
     // 2. Ivory Hood, Tunic & Outer Cape Hero Pop in Eagle Vision
     this.matIvory.color.lerpColors(C.ivoryBase, C.ivoryEV, ev * 0.85);
@@ -2393,10 +2655,15 @@ export class BaboonRig3D {
     this.matSashRibbon.emissive.copy(this.matCrimson.emissive);
     this.matSashRibbon.emissiveIntensity = this.matCrimson.emissiveIntensity;
 
-    // 4. Fur Subtle Cobalt-Silver Shift in Eagle Vision (keeps primate readable!)
+    // 4. Fur & Massive Shaggy Mane Subtle Cobalt-Silver Shift in Eagle Vision!
     this.matFur.color.lerpColors(C.furBase, C.furEV, ev * 0.72);
     this.matFur.emissive.lerpColors(C.furEmOff, C.furEmEV, ev);
     this.matFur.emissiveIntensity = ev * 0.35;
+
+    this.matMane.emissive.lerpColors(C.furEmOff, C.furEmEV, ev);
+    this.matMane.emissiveIntensity = ev * 0.30;
+    this.matManeLight.emissive.lerpColors(C.furEmOff, C.ivoryEmEV, ev * 0.5);
+    this.matManeLight.emissiveIntensity = ev * 0.38;
 
     // 5. Gold Trim & Vault Bracer Glint!
     this.matGold.color.lerpColors(C.goldBase, C.goldEV, ev * 0.6);
@@ -2435,7 +2702,7 @@ export class BaboonRig3D {
       this._auraRingGold.rotation.z = -t * (state === 'cork' ? 10.6 : 1.4);
       for (let i = 0; i < this._auraShards.length; i++) {
         const ang = t * (state === 'cork' ? 9.4 : 1.6) + (i * TAU) / this._auraShards.length;
-        const rad = state === 'cork' ? 0.72 : 0.72;
+        const rad = 0.72;
         this._auraShards[i].position.set(
           Math.cos(ang) * rad,
           Math.sin(ang * 2) * 0.34,
@@ -2449,7 +2716,7 @@ export class BaboonRig3D {
   }
 
   /**
-   * Steps real-time world-space Verlet 3D cloth chains and rebuilds cape & sash meshes!
+   * Steps real-time world-space Verlet 3D cloth chains and rebuilds cropped shoulder mantle & twin sashes!
    */
   _updateWorldCloth(player, state, p, dt, t) {
     this.anchorCapeC.getWorldPosition(this._wCapeC);
@@ -2466,10 +2733,8 @@ export class BaboonRig3D {
     this._lastAnchor.copy(this._wCapeC);
 
     const yaw = safeNum(player.yaw, 0);
-    // Character backward direction in world space (local +Z rotated by yaw)
     const backX = Math.sin(yaw);
     const backZ = Math.cos(yaw);
-    // Character right direction in world space (local +X rotated by yaw)
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
 
@@ -2477,7 +2742,6 @@ export class BaboonRig3D {
     const vy = safeNum(player.vy, 0);
     const vz = safeNum(player.vz, 0);
 
-    // State-driven aerodynamic wind, gravity & sinusoidal wave-whip!
     let windX = backX * 4.2 - vx * 0.55;
     let windY = -vy * 0.24;
     let windZ = backZ * 4.2 - vz * 0.55;
@@ -2487,7 +2751,6 @@ export class BaboonRig3D {
     let swirl = 0;
 
     if (state === 'synchronize') {
-      // Dramatic high-altitude temple wind billowing cape & crimson sashes wide!
       const gust = 11.5 + Math.sin(t * 2.2) * 3.8;
       windX = backX * gust + rightX * 3.2;
       windZ = backZ * gust + rightZ * 3.2;
@@ -2496,7 +2759,6 @@ export class BaboonRig3D {
       waveAmp = 9.5;
       waveFreq = 10.2;
     } else if (state === 'leap_of_faith') {
-      // Cape & sashes streaming dramatically skyward in the Eagle Dive!
       windX = backX * 4.5 - vx * 0.4;
       windZ = backZ * 4.5 - vz * 0.4;
       windY = 18.5;
@@ -2504,13 +2766,11 @@ export class BaboonRig3D {
       waveAmp = 10.5;
       waveFreq = 13.5;
     } else if (state === 'cork') {
-      // Tight helical twisting vortex around the spinning rocket body!
       swirl = 18.5;
       gravity = -5.2;
       waveAmp = 9.8;
       waveFreq = 13.5;
     } else if (state === 'sideflip') {
-      // Lateral radial propeller flare perpendicular to flight path!
       const sDir = safeNum(player.sideflipDir, 1) >= 0 ? 1 : -1;
       swirl = sDir * 14.5;
       windX += rightX * sDir * 7.2 * Math.cos(p * TAU);
@@ -2519,14 +2779,12 @@ export class BaboonRig3D {
       waveAmp = 9.2;
       waveFreq = 11.8;
     } else if (state === 'reverse') {
-      // Dramatic 360° S-ribbon crimson swirl flaring outward from pirouette!
       swirl = -16.5;
       windY += 5.2 * Math.sin(p * PI);
       gravity = -6.2;
       waveAmp = 10.2;
       waveFreq = 11.8;
     } else if (state === 'gainer') {
-      // Cape & sashes billow WIDE like soaring crimson-lined eagle wings!
       windX = backX * 11.5 - vx * 0.65;
       windZ = backZ * 11.5 - vz * 0.65;
       windY = 6.5 * Math.sin(p * PI) - vy * 0.18;
@@ -2534,7 +2792,6 @@ export class BaboonRig3D {
       waveAmp = 11.0;
       waveFreq = 10.5;
     } else if (state === 'kong' || state === 'thief') {
-      // Razor-flat high-speed wind-stream behind the vault!
       const speedMult = state === 'thief' ? 1.28 : 1.05;
       windX = backX * (10.2 * speedMult) - vx * 0.7;
       windZ = backZ * (10.2 * speedMult) - vz * 0.7;
@@ -2556,7 +2813,6 @@ export class BaboonRig3D {
       const dt2 = dt * dt;
       const dampFactor = 0.90;
 
-      // Pin root node cleanly to world anchor
       nodes[0].pos.copy(anchor);
       nodes[0].prev.copy(anchor);
 
@@ -2570,11 +2826,9 @@ export class BaboonRig3D {
 
         n.prev.copy(n.pos);
 
-        // Sinusoidal 3D perpendicular wave-whip ripple!
         const wave = Math.sin(t * waveFreq - i * 0.72 + phase) * waveAmp * frac;
         const liftWave = Math.cos(t * waveFreq * 0.78 - i * 0.55 + phase) * waveAmp * 0.28 * frac;
 
-        // Swirl tangential impulse for Cork / Sideflip / Reverse
         let sx = 0;
         let sz = 0;
         if (Math.abs(swirl) > 0.01) {
@@ -2592,13 +2846,11 @@ export class BaboonRig3D {
         n.pos.y += velY + ay * dt2;
         n.pos.z += velZ + az * dt2;
 
-        // Soft ground clearance when player is near ground
         if (player.grounded && n.pos.y < floorY) {
           n.pos.y = floorY;
         }
       }
 
-      // Distance constraint solver (4 passes for crisp inextensible silk!)
       const segLen = chain.segLen;
       for (let iter = 0; iter < 4; iter++) {
         nodes[0].pos.copy(anchor);
@@ -2626,7 +2878,6 @@ export class BaboonRig3D {
         }
       }
 
-      // Final NaN guard
       for (let i = 0; i < nodes.length; i++) {
         const p3 = nodes[i].pos;
         if (!Number.isFinite(p3.x) || !Number.isFinite(p3.y) || !Number.isFinite(p3.z)) {
@@ -2636,9 +2887,11 @@ export class BaboonRig3D {
       }
     };
 
-    stepChain(this.capeChain, this._wCapeC, 0.0, 1.0, 1.0, 0);
-    stepChain(this.sashLChain, this._wSashL, 1.85, 1.18, 0.85, -0.9);
-    stepChain(this.sashRChain, this._wSashR, 3.35, 1.06, 0.92, 0.9);
+    // Slight left bias keeps the cropped Ezio shoulder mantle draping off the left shoulder,
+    // leaving the center/right hunched shaggy mane, warm rump cue & broken-arch tail 100% unobstructed!
+    stepChain(this.capeChain, this._wCapeC, 0.0, 1.0, 0.92, -0.85);
+    stepChain(this.sashLChain, this._wSashL, 1.85, 1.18, 0.85, -1.1);
+    stepChain(this.sashRChain, this._wSashR, 3.35, 1.06, 0.92, 1.1);
 
     this._rebuildClothMeshes(yaw, state, t);
   }
@@ -2649,14 +2902,13 @@ export class BaboonRig3D {
     const side = this._vSide;
     const norm = this._vNorm;
 
-    // 1. Rebuild Curved 3-Column Pointed Assassin Cape Geometry
+    // 1. Rebuild Cropped Agile Left-Shoulder Assassin Mantle Geometry (sleeker so baboon back & tail pop!)
     const capePos = this.capeGeo.attributes.position.array;
     const capeNodes = this.capeChain.nodes;
     const nCape = capeNodes.length;
 
-    // Shoulder span vector from actual 3D shoulder anchors for exact attachment!
     const shSide = this._vA.subVectors(this._wCapeR, this._wCapeL);
-    const shHalfW = Math.max(0.18, shSide.length() * 0.5);
+    const shHalfW = clamp(shSide.length() * 0.48, 0.12, 0.165);
     if (shSide.lengthSq() > 0.0001) shSide.normalize();
     else shSide.copy(rightRef);
 
@@ -2669,33 +2921,28 @@ export class BaboonRig3D {
       if (tan.lengthSq() < 1e-6) tan.set(0, -1, 0);
       else tan.normalize();
 
-      // Blend shoulder orientation at top with smooth ribbon side vector along tail
       norm.crossVectors(tan, shSide);
       if (norm.lengthSq() < 1e-5) norm.set(0, 1, 0);
       else norm.normalize();
       side.crossVectors(norm, tan).normalize();
 
-      // Iconic Assassin pointed cape profile: broad at shoulders -> lush billow -> razor V-tip!
+      // Sleek cropped Ezio shoulder-mantle profile: drapes stylishly off left shoulder to sharp V-tip!
       let halfW;
-      if (f < 0.55) {
-        halfW = lerp(shHalfW, 0.29, smooth(f / 0.55));
+      if (f < 0.50) {
+        halfW = lerp(shHalfW, 0.195, smooth(f / 0.50));
       } else {
-        halfW = lerp(0.29, 0.018, Math.pow((f - 0.55) / 0.45, 1.25));
+        halfW = lerp(0.195, 0.014, Math.pow((f - 0.50) / 0.50, 1.25));
       }
 
-      // Subtle 3D cloth camber (center bows slightly outward for volumetric folds!)
-      const bow = (0.025 + Math.sin(t * 7 - i * 0.6) * 0.012) * Math.sin(f * PI);
+      const bow = (0.020 + Math.sin(t * 7 - i * 0.6) * 0.010) * Math.sin(f * PI);
 
-      const baseIdx = i * 9; // 3 cols × 3 floats
-      // Left edge
+      const baseIdx = i * 9;
       capePos[baseIdx + 0] = curr.x - side.x * halfW;
       capePos[baseIdx + 1] = curr.y - side.y * halfW;
       capePos[baseIdx + 2] = curr.z - side.z * halfW;
-      // Arched Center Spine
       capePos[baseIdx + 3] = curr.x + norm.x * bow;
       capePos[baseIdx + 4] = curr.y + norm.y * bow;
       capePos[baseIdx + 5] = curr.z + norm.z * bow;
-      // Right edge
       capePos[baseIdx + 6] = curr.x + side.x * halfW;
       capePos[baseIdx + 7] = curr.y + side.y * halfW;
       capePos[baseIdx + 8] = curr.z + side.z * halfW;

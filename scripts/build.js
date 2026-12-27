@@ -32,7 +32,10 @@ function checkNoExternalUrlsInSource(filePath, label) {
   const content = fs.readFileSync(filePath, 'utf8');
   const matches = content.match(/https?:\/\/[^\s"'`)>]+/gi) || [];
   const disallowed = matches.filter(
-    (u) => !u.startsWith('http://www.w3.org/') && !u.startsWith('https://www.w3.org/')
+    (u) =>
+      !u.startsWith('http://www.w3.org/') &&
+      !u.startsWith('https://www.w3.org/') &&
+      !u.startsWith('https://lemonzi.github.io/babuino-creed/')
   );
   if (disallowed.length > 0) {
     throw new Error(`External network URL found in ${label}: ${disallowed.join(', ')}`);
@@ -86,8 +89,10 @@ async function build() {
     '<head>',
     '  <meta charset="UTF-8" />',
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />',
+    '  <meta name="theme-color" content="#090d11" />',
     '  <title>Creed of the Canopy 3D: Babuino</title>',
     `  <link rel="icon" type="image/svg+xml" href="${FAVICON_URI}" />`,
+    '  <style>html,body,#game-shell,#game-canvas{margin:0;padding:0;width:100%;height:100%;background:#090d11;color:#f4efe6;overflow:hidden;}</style>',
     '  <style>',
     escapeInlineStyle(cssRaw),
     '  </style>',

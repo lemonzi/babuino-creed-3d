@@ -391,7 +391,7 @@ function createSkyDome(pal) {
     vertexShader: `
       varying vec3 vWorldDir;
       void main() {
-        vWorldDir = normalize(position);
+        vWorldDir = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -407,7 +407,11 @@ function createSkyDome(pal) {
       varying vec3 vWorldDir;
 
       void main() {
-        vec3 d = normalize(vWorldDir);
+        float dLen = length(vWorldDir);
+        vec3 d = dLen > 0.0001 ? (vWorldDir / dLen) : vec3(0.0, 1.0, 0.0);
+        float sdLen = length(uSunDir);
+        vec3 uSunNorm = sdLen > 0.0001 ? (uSunDir / sdLen) : vec3(0.45, 0.58, -0.68);
+
         float h = d.y;
         vec3 col;
         if (h < 0.0) {
@@ -418,18 +422,25 @@ function createSkyDome(pal) {
           col = mix(uMid, uTop, smoothstep(0.24, 0.85, h));
         }
 
-        // Warm atmospheric solar scatter glow
-        float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunAmt, 7.0) * 0.42;
-        col += vec3(1.0, 0.96, 0.86) * pow(sunAmt, 42.0) * 0.65;
+        // Warm atmospheric solar scatter glow — zero pow(0, y) calls for mobile Adreno/Mali GLSL ES safety
+        float s = clamp(dot(d, uSunNorm), 0.0, 1.0);
+        float s2 = s * s;
+        float s4 = s2 * s2;
+        float s7 = s4 * s2 * s;
+        float s16 = s4 * s4 * s4 * s4;
+        float s32 = s16 * s16;
+        col += uSunColor * s7 * 0.42;
+        col += vec3(1.0, 0.96, 0.86) * s32 * 0.58;
 
         // Subtle Animus grid latitude shimmer in Eagle Vision
         if (uEagleVision > 0.02) {
           float lat = smoothstep(0.96, 1.0, abs(sin(d.y * 38.0 - uTime * 1.4)));
-          float lon = smoothstep(0.97, 1.0, abs(sin(atan(d.x, d.z) * 18.0)));
+          float safeZ = abs(d.z) < 0.0001 ? 0.0001 : d.z;
+          float lon = smoothstep(0.97, 1.0, abs(sin(atan(d.x, safeZ) * 18.0)));
           col += vec3(0.18, 0.85, 1.0) * (lat + lon) * 0.12 * uEagleVision;
         }
 
+        col = clamp(col, vec3(0.0), vec3(2.4));
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -462,7 +473,7 @@ function createGodRayMaterial(colorHex) {
         vUv = uv;
         vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
         vViewPos = -mvPos.xyz;
-        vNormalView = normalize(normalMatrix * normal);
+        vNormalView = normalMatrix * normal;
         gl_Position = projectionMatrix * mvPos;
       }
     `,
@@ -474,13 +485,17 @@ function createGodRayMaterial(colorHex) {
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       void main() {
-        // Soft edge fade using view-angle Fresnel so cylinder edges vanish completely
-        vec3 V = normalize(vViewPos);
-        float edge = pow(abs(dot(normalize(vNormalView), V)), 1.6);
+        // Soft edge fade using safe view-angle Fresnel — zero pow(0, y) calls for mobile GPU safety
+        float vLen = length(vViewPos);
+        vec3 V = vLen > 0.0001 ? (vViewPos / vLen) : vec3(0.0, 0.0, 1.0);
+        float nLen = length(vNormalView);
+        vec3 N = nLen > 0.0001 ? (vNormalView / nLen) : vec3(0.0, 0.0, 1.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float edge = ndv * sqrt(max(ndv, 0.0001));
         // Smooth fade at top & bottom ends of the sunbeam shaft
         float vFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
         float shimmer = 0.82 + 0.18 * sin(vUv.x * 18.84 + uTime * 0.7);
-        float alpha = edge * vFade * shimmer * uOpacity;
+        float alpha = clamp(edge * vFade * shimmer * uOpacity, 0.0, 0.38);
         gl_FragColor = vec4(uColor, alpha);
       }
     `
@@ -491,14 +506,18 @@ function createGodRayMaterial(colorHex) {
  * World3D Class
  * -------------------------------------------------------------------------- */
 export class World3D {
-  constructor(scene) {
+  constructor(scene, options = {}) {
     this.scene = scene;
+    this.isMobile = !!(options && options.isMobile);
     this.time = 0;
     this.currentTheme = 'dawn';
     this.palette = PALETTES.dawn;
     this.evPalette = PALETTES.eagleVision;
     this._sunDir = new THREE.Vector3(0.45, 0.58, -0.68).normalize();
     this._sunPosBase = new THREE.Vector3(42, 48, -68);
+
+    // Solid background color so scene never renders blank/white even before sky dome draws
+    scene.background = new THREE.Color(this.palette.skyHorizon);
 
     // Fog
     this.fog = new THREE.FogExp2(this.palette.fogColor, this.palette.fogDensity);
@@ -527,7 +546,7 @@ export class World3D {
       map: this._haloTex,
       color: this.palette.sunHalo,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.52,
       blending: THREE.AdditiveBlending,
       fog: false,
       depthWrite: false
@@ -547,8 +566,9 @@ export class World3D {
 
     this.sunLight = new THREE.DirectionalLight(this.palette.sunColor, this.palette.sunIntensity);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    const shadowMapSize = this.isMobile ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.width = shadowMapSize;
+    this.sunLight.shadow.mapSize.height = shadowMapSize;
     this.sunLight.shadow.camera.near = 6;
     this.sunLight.shadow.camera.far = 140;
     const d = 28;
@@ -664,6 +684,64 @@ export class World3D {
   }
 
   /* ------------------------------------------------------------------------
+   * Zero-Allocation Dynamic State Reset (Reuses Existing Level GPU Buffers)
+   * ------------------------------------------------------------------------ */
+  resetDynamicState(level) {
+    if (!level) return;
+    this._levelRef = level;
+    const pal = this.palette;
+
+    if (this.scene.background && this.scene.background.isColor) {
+      this.scene.background.set(pal.skyHorizon);
+    } else {
+      this.scene.background = new THREE.Color(pal.skyHorizon);
+    }
+
+    if (Array.isArray(level.vaults)) {
+      const n = Math.min(this._vaultEntries.length, level.vaults.length);
+      for (let i = 0; i < n; i++) {
+        const ve = this._vaultEntries[i];
+        ve.vault = level.vaults[i];
+        ve.intensity = 0;
+        ve.auraGroup.visible = false;
+        ve.auraLineMat.opacity = 0;
+        ve.auraShellMat.opacity = 0;
+      }
+    }
+
+    if (Array.isArray(level.relics)) {
+      const n = Math.min(this._animatedRelics.length, level.relics.length);
+      for (let i = 0; i < n; i++) {
+        const r = this._animatedRelics[i];
+        r.relic = level.relics[i];
+        r.group.visible = !r.relic.collected;
+      }
+    }
+
+    if (Array.isArray(level.checkpoints)) {
+      const n = Math.min(this._animatedCheckpoints.length, level.checkpoints.length);
+      for (let i = 0; i < n; i++) {
+        const c = this._animatedCheckpoints[i];
+        c.checkpoint = level.checkpoints[i];
+        c.activated = !!c.checkpoint.reached;
+        c.crystalMat.color.set(pal.animusGold);
+        c.crystalMat.emissive.set(pal.animusGold);
+        c.crystalMat.emissiveIntensity = 0.35;
+        c.ringMat.opacity = 0.25;
+      }
+    }
+
+    if (this._viewpointVisual && level.viewpoint) {
+      this._viewpointVisual.vp = level.viewpoint;
+      this._viewpointVisual.beaconBeamMat.color.set(pal.animusGold);
+    }
+
+    if (this._evPulseGroup) {
+      this._evPulseGroup.visible = false;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
    * Build Full 3D Jungle Sanctuary Level
    * ------------------------------------------------------------------------ */
   buildLevel(level) {
@@ -676,7 +754,12 @@ export class World3D {
     const pal = PALETTES[themeKey];
     this.palette = pal;
 
-    // Update sky, fog & sun rig to level palette
+    // Update sky, background, fog & sun rig to level palette
+    if (this.scene.background && this.scene.background.isColor) {
+      this.scene.background.set(pal.skyHorizon);
+    } else {
+      this.scene.background = new THREE.Color(pal.skyHorizon);
+    }
     this._sunPosBase.set(pal.sunPos[0], pal.sunPos[1], pal.sunPos[2]);
     this._sunDir.copy(this._sunPosBase).normalize();
     this.sky.uniforms.uTop.value.set(pal.skyTop);
@@ -2290,6 +2373,10 @@ export class World3D {
     lerpColor(this.sky.uniforms.uSunColor.value, pal.sunHalo, evp.sunHalo);
     this.sky.uniforms.uEagleVision.value = ev;
     this.sky.uniforms.uTime.value = t;
+
+    if (this.scene.background && this.scene.background.isColor) {
+      lerpColor(this.scene.background, pal.skyHorizon, evp.skyHorizon);
+    }
 
     lerpColor(this.fog.color, pal.fogColor, evp.fogColor);
     this.fog.density = pal.fogDensity + (evp.fogDensity - pal.fogDensity) * ev;

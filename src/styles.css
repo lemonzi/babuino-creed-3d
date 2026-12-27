@@ -186,10 +186,11 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    transition: opacity 0.28s ease;
+    opacity: 1;
   }
 
   .ac-hud-layer.is-dimmed {
+    display: none !important;
     opacity: 0;
     pointer-events: none;
   }
@@ -1663,6 +1664,40 @@
     color: var(--ac-gold-hi);
   }
 
+  .ac-install-btn {
+    --cut: 10px;
+  }
+
+  .ac-install-btn .ac-btn-secondary-inner {
+    border-color: rgba(230, 184, 92, 0.45);
+    color: var(--ac-gold-hi);
+  }
+
+  .ac-portrait-tip {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 5px 14px;
+    border: 1px solid rgba(230, 184, 92, 0.42);
+    background: rgba(230, 184, 92, 0.1);
+    color: var(--ac-gold-hi);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
+  }
+
+  .ac-portrait-tip-diamond {
+    width: 6px;
+    height: 6px;
+    background: var(--ac-gold);
+    transform: rotate(45deg);
+    flex-shrink: 0;
+  }
+
   .ac-controls-hint {
     display: flex;
     flex-wrap: wrap;
@@ -2898,11 +2933,15 @@
     }
   }
 
-  /* ---- NARROW MOBILE PORTRAIT "ROTATE TO LANDSCAPE" PROMPT ---- */
+  /* ---- NARROW MOBILE PORTRAIT "ROTATE TO LANDSCAPE" PROMPT (Active Play Only!) ---- */
   @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px),
          (orientation: portrait) and (max-width: 520px) {
-    .ac-rotate-overlay:not(.is-dismissed) {
+    .ac-rotate-overlay[data-active-play='true']:not(.is-dismissed) {
       display: flex;
+    }
+
+    .ac-portrait-tip {
+      display: inline-flex;
     }
   }
 }

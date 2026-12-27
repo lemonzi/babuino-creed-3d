@@ -547,6 +547,14 @@ export class HUD {
               '<button type="button" class="ac-btn-primary" data-action="start">' +
                 '<span class="ac-btn-primary-inner">ENTER THE 3D ANIMUS</span>' +
               '</button>' +
+              '<button type="button" class="ac-btn-secondary ac-install-btn ac-hidden" data-action="install" data-ref="installBtn">' +
+                '<span class="ac-btn-secondary-inner">INSTALL APP</span>' +
+              '</button>' +
+            '</div>' +
+
+            '<div class="ac-portrait-tip" aria-live="polite">' +
+              '<span class="ac-portrait-tip-diamond" aria-hidden="true"></span>' +
+              '<span>Tip: Rotate to landscape for panoramic handheld view</span>' +
             '</div>' +
 
             '<div class="ac-controls-hint">' +
@@ -675,7 +683,7 @@ export class HUD {
       '</div>' +
 
       // ==================== MOBILE PORTRAIT ROTATE OVERLAY ====================
-      '<div class="ac-rotate-overlay" data-ref="rotateOverlay" role="dialog" aria-label="Rotate Device to Landscape">' +
+      '<div class="ac-rotate-overlay" data-ref="rotateOverlay" data-active-play="false" role="dialog" aria-label="Rotate Device to Landscape">' +
         '<div class="ac-bevel ac-rotate-card">' +
           '<div class="ac-bevel-body ac-rotate-body">' +
             '<div class="ac-rotate-icon" aria-hidden="true">' + rotateLandscapeSvg() + '</div>' +
@@ -695,6 +703,7 @@ export class HUD {
     this._el.pauseScreen = q('[data-screen="pause"]');
     this._el.completeScreen = q('[data-screen="complete"]');
     this._el.rotateOverlay = q('[data-ref="rotateOverlay"]');
+    this._el.installBtn = q('[data-ref="installBtn"]');
 
     this._el.syncDiamonds = q('[data-ref="syncDiamonds"]');
     this._el.syncPips = Array.from(this._el.syncDiamonds.querySelectorAll('.ac-sync-pip'));
@@ -895,6 +904,9 @@ export class HUD {
         case 'start':
           this._tryLockLandscape();
           if (typeof this._cb.onStart === 'function') this._cb.onStart(this._selectedLevel);
+          break;
+        case 'install':
+          if (typeof this._cb.onInstallApp === 'function') this._cb.onInstallApp();
           break;
         case 'resume':
           if (typeof this._cb.onResume === 'function') this._cb.onResume();
@@ -1141,6 +1153,12 @@ export class HUD {
     }
   }
 
+  setInstallAvailable(available) {
+    if (this._el.installBtn) {
+      this._el.installBtn.classList.toggle('ac-hidden', !available);
+    }
+  }
+
   showScreen(name, data) {
     this._screen = name || 'title';
     if (data) this._lastState = data;
@@ -1150,6 +1168,8 @@ export class HUD {
     const isPlaying = this._screen === 'playing';
     const isPause = this._screen === 'pause';
     const isComplete = this._screen === 'complete';
+
+    this._root.setAttribute('data-screen-mode', this._screen);
 
     if (this._el.titleScreen) {
       this._el.titleScreen.classList.toggle('ac-hidden', !isTitle);
@@ -1166,6 +1186,9 @@ export class HUD {
     if (this._el.hudLayer) {
       this._el.hudLayer.classList.toggle('is-dimmed', isTitle);
       this._el.hudLayer.inert = !isPlaying;
+    }
+    if (this._el.rotateOverlay) {
+      this._el.rotateOverlay.setAttribute('data-active-play', isPlaying ? 'true' : 'false');
     }
     if (!isPlaying) {
       this._resetJoystick();

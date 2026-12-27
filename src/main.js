@@ -61,6 +61,10 @@ let hud = null;
 
 let viewW = 1280;
 let viewH = 720;
+let isMobile = false;
+let contextLost = false;
+let builtLevelIndex = -1;
+let deferredInstallPrompt = null;
 let screenMode = 'title'; // 'title' | 'playing' | 'pause' | 'complete'
 let selectedLevel = 0;
 let rafId = 0;
@@ -76,6 +80,47 @@ let isOrbitDragging = false;
 let orbitPointerId = null;
 let lastPointerX = 0;
 let lastPointerY = 0;
+
+function detectMobile() {
+  if (typeof window === 'undefined') return false;
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const touch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+  const w = window.innerWidth || viewW || 1280;
+  const h = window.innerHeight || viewH || 720;
+  return !!(coarse || touch || Math.min(w, h) < 760);
+}
+
+function renderWebGLFallback() {
+  if (!hudRoot) return;
+  const fallback2dUrl = 'https://lemonzi.github.io/babuino-creed/';
+  hudRoot.innerHTML =
+    '<section class="ac-overlay ac-title-overlay" style="display:flex;background:#090d11;pointer-events:auto;">' +
+      '<div class="ac-bevel ac-title-card" style="max-width:460px;">' +
+        '<div class="ac-bevel-body ac-title-body" style="text-align:center;gap:14px;">' +
+          '<h1 class="ac-main-title">CREED OF THE CANOPY 3D</h1>' +
+          '<p style="color:#d6cfc2;font-size:13px;line-height:1.5;margin:0;">' +
+            'WebGL graphics are unavailable or disabled in this browser session. You can launch the ultra-fast 2D Canvas edition immediately with full 8-move parkour and zero WebGL requirements.' +
+          '</p>' +
+          '<div class="ac-cta-row">' +
+            '<a class="ac-btn-primary" href="' + fallback2dUrl + '" style="text-decoration:none;display:inline-block;">' +
+              '<span class="ac-btn-primary-inner">PLAY 2D CANOPY EDITION</span>' +
+            '</a>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+}
+
+function registerServiceWorker() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || typeof location === 'undefined') return;
+  const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!isSecure) return;
+  try {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  } catch (_e) {
+    // Safe silent fallback
+  }
+}
 
 function unlockAudio() {
   if (audio && typeof audio.unlock === 'function') {
@@ -153,7 +198,7 @@ function setScreen(mode, data) {
   }
 }
 
-function loadLevel(idx, keepTitle = false) {
+function loadLevel(idx, keepTitle = false, forceRebuild = false) {
   const safeIdx = LEVELS.length > 0 ? Math.max(0, Math.min(LEVELS.length - 1, idx | 0)) : 0;
   selectedLevel = safeIdx;
   pendingComplete = false;
@@ -164,8 +209,13 @@ function loadLevel(idx, keepTitle = false) {
   }
 
   const st = getCurrentState();
-  if (world && typeof world.buildLevel === 'function' && st.level) {
-    world.buildLevel(st.level);
+  if (world && st.level) {
+    if (!forceRebuild && builtLevelIndex === safeIdx && typeof world.resetDynamicState === 'function') {
+      world.resetDynamicState(st.level);
+    } else if (typeof world.buildLevel === 'function') {
+      world.buildLevel(st.level);
+      builtLevelIndex = safeIdx;
+    }
   }
   if (baboon && typeof baboon.reset === 'function' && st.player) {
     baboon.reset(st.player.x, st.player.y, st.player.z);
@@ -189,12 +239,26 @@ function tryLockLandscape() {
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
       ('ontouchstart' in window) ||
       (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
-    if (isTouch && typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.lock === 'function') {
+    if (!isTouch) return;
+    if (
+      typeof document !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      !navigator.webdriver &&
+      document.fullscreenEnabled &&
+      !document.fullscreenElement
+    ) {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        const fp = req.call(document.documentElement);
+        if (fp && typeof fp.catch === 'function') fp.catch(() => {});
+      }
+    }
+    if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.lock === 'function') {
       const p = screen.orientation.lock('landscape');
       if (p && typeof p.catch === 'function') p.catch(() => {});
     }
   } catch (_e) {
-    // Safe silent fallback when orientation lock is unsupported or disallowed
+    // Safe silent fallback when orientation lock or fullscreen is unsupported or disallowed
   }
 }
 
@@ -421,7 +485,9 @@ function handleResize() {
   if (!canvas || !renderer || !camera) return;
   viewW = Math.max(320, window.innerWidth || 1280);
   viewH = Math.max(240, window.innerHeight || 720);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  isMobile = detectMobile();
+  const maxDpr = isMobile ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 
   renderer.setPixelRatio(dpr);
   renderer.setSize(viewW, viewH, false);
@@ -741,8 +807,8 @@ function tick(ts) {
     audio.setFlowIntensity(screenMode === 'playing' ? flow : 0.14);
   }
 
-  // Render Three.js WebGL scene
-  if (renderer && scene && camera) {
+  // Render Three.js WebGL scene (paused safely while WebGL context is lost)
+  if (!contextLost && renderer && scene && camera) {
     renderer.render(scene, camera);
   }
 
@@ -750,6 +816,64 @@ function tick(ts) {
   if (hud && typeof hud.update === 'function') {
     hud.update(state);
   }
+}
+
+function createResilientRenderer() {
+  let r = null;
+  let shadowsEnabled = true;
+
+  // Attempt 1: Mobile-tuned (no MSAA, default powerPreference) or Desktop high-performance
+  try {
+    r = new THREE.WebGLRenderer(
+      isMobile
+        ? {
+            canvas,
+            antialias: false,
+            alpha: false,
+            powerPreference: 'default',
+            failIfMajorPerformanceCaveat: false
+          }
+        : {
+            canvas,
+            antialias: true,
+            alpha: false,
+            powerPreference: 'high-performance',
+            failIfMajorPerformanceCaveat: false
+          }
+    );
+  } catch (_err1) {
+    r = null;
+  }
+
+  // Attempt 2: Minimal WebGL fallback without shadows
+  if (!r) {
+    shadowsEnabled = false;
+    try {
+      r = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false
+      });
+    } catch (_err2) {
+      r = null;
+    }
+  }
+
+  if (!r) return null;
+
+  r.setClearColor(0x0b1016, 1);
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.12;
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.shadowMap.enabled = shadowsEnabled;
+  if (shadowsEnabled) {
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+  r.setSize(viewW, viewH, false);
+  return r;
 }
 
 function init() {
@@ -767,30 +891,48 @@ function init() {
     document.body.appendChild(hudRoot);
   }
 
+  registerServiceWorker();
+
   viewW = Math.max(320, window.innerWidth || 1280);
   viewH = Math.max(240, window.innerHeight || 720);
+  isMobile = detectMobile();
 
-  renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: 'high-performance'
-  });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(viewW, viewH, false);
+  renderer = createResilientRenderer();
+  if (!renderer) {
+    renderWebGLFallback();
+    return;
+  }
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
+    contextLost = true;
+  });
+
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    builtLevelIndex = -1;
+    try {
+      renderer.setClearColor(0x0b1016, 1);
+      handleResize();
+      const st = getCurrentState();
+      if (world && st.level && typeof world.buildLevel === 'function') {
+        world.buildLevel(st.level);
+        builtLevelIndex = selectedLevel;
+      }
+      applyCamera(st, animTime);
+      if (world && typeof world.update === 'function') {
+        world.update(0.016, animTime, st.player, camera, getEagleVisionValue(st));
+      }
+      renderer.render(scene, camera);
+    } catch (_restoreErr) {
+      // Safe recovery fallback
+    }
   });
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(60, viewW / viewH, 0.15, 420);
 
-  world = new World3D(scene);
+  world = new World3D(scene, { isMobile });
   baboon = new BaboonRig3D();
   if (baboon.group) scene.add(baboon.group);
   if (baboon.worldClothGroup) scene.add(baboon.worldClothGroup);
@@ -821,9 +963,6 @@ function init() {
     },
     onMove: (moveId) => {
       unlockAudio();
-      if (screenMode === 'title') {
-        startGame(selectedLevel);
-      }
       if (screenMode === 'playing' && engine && typeof engine.triggerMove === 'function') {
         engine.triggerMove(moveId);
       }
@@ -883,13 +1022,48 @@ function init() {
         return;
       }
       engine.setJoystick(nx, ny);
+    },
+    onInstallApp: () => {
+      if (!deferredInstallPrompt) return;
+      try {
+        const promptEv = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        if (hud && typeof hud.setInstallAvailable === 'function') {
+          hud.setInstallAvailable(false);
+        }
+        promptEv.prompt();
+        if (promptEv.userChoice && typeof promptEv.userChoice.then === 'function') {
+          promptEv.userChoice.catch(() => {});
+        }
+      } catch (_installErr) {
+        // Safe ignore
+      }
     }
   };
 
   hud = new HUD(hudRoot, hudCallbacks);
 
+  // PWA install prompt wiring
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (hud && typeof hud.setInstallAvailable === 'function') {
+      hud.setInstallAvailable(true);
+    }
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (hud && typeof hud.setInstallAvailable === 'function') {
+      hud.setInstallAvailable(false);
+    }
+  });
+
   handleResize();
   window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', () => {
+    handleResize();
+    setTimeout(handleResize, 120);
+  });
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearInputs);
@@ -900,6 +1074,24 @@ function init() {
   const initState = loadLevel(0, true);
   setScreen('title', initState);
   applyCamera(initState, 0);
+
+  // Render frame 0 synchronously so the 3D canopy scene is immediately visible on load
+  try {
+    if (baboon && typeof baboon.update === 'function' && initState.player) {
+      baboon.update(initState.player, 1 / 60, 0, 0);
+    }
+    if (world && typeof world.update === 'function') {
+      world.update(1 / 60, 0, initState.player, camera, 0);
+    }
+    if (vfx && typeof vfx.update === 'function') {
+      vfx.update(1 / 60, 0, initState.player, 0);
+    }
+    if (!contextLost && renderer && scene && camera) {
+      renderer.render(scene, camera);
+    }
+  } catch (_initRenderErr) {
+    // Safe fallback — animation loop will retry
+  }
 
   // Public WebGL QA & debugging handle
   window.BC3D = {
