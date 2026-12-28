@@ -1157,19 +1157,19 @@ await test('Decorative pedestals (braziers, shrines, checkpoints, La Lleona, lin
   }
 });
 
-// 24. Build outputs & Network-First SW v9 verification (if built)
+// 24. Build outputs & Network-First SW v10 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v9 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v10 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v9'), 'sw.js missing babuino-3d-v9 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v10'), 'sw.js missing babuino-3d-v10 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
-    assert.ok(swSrc.includes('./assets/bundle.js?v=25'), 'sw.js missing ./assets/bundle.js?v=25');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=26'), 'sw.js missing ./assets/bundle.js?v=26');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=25'), 'index.html missing ./assets/styles.css?v=25');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=25'), 'index.html missing ./assets/bundle.js?v=25');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=26'), 'index.html missing ./assets/styles.css?v=26');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=26'), 'index.html missing ./assets/bundle.js?v=26');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');

@@ -1923,10 +1923,12 @@ export class World3D {
       const poleGeo = this._trackGeo(new THREE.CylinderGeometry(0.075, 0.095, 5.2, 6));
       const crossGeo = this._trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6));
       crossGeo.rotateZ(Math.PI * 0.5);
-      const clothGeo = this._trackGeo(new THREE.PlaneGeometry(1.18, 3.3, 2, 7));
+      const clothGeo = this._trackGeo(new THREE.PlaneGeometry(1.18, 3.3, 4, 9));
 
       const sideXs = [-s.w * 0.5 + 0.48, s.w * 0.5 - 0.48];
       const poleZ = Math.min(s.d * 0.32, 6.0);
+      // Cloth hangs just in front of the pole from the crossbar; the pole is a physical collider it swings into
+      const clothOffsetZ = 0.14;
       for (let i = 0; i < sideXs.length; i++) {
         const bx = sideXs[i];
         const pole = new THREE.Mesh(poleGeo, mats.wood);
@@ -1935,24 +1937,36 @@ export class World3D {
         group.add(pole);
 
         const cross = new THREE.Mesh(crossGeo, mats.stoneTrim);
-        cross.position.set(bx, topLocalY + 4.95, poleZ);
+        cross.position.set(bx, topLocalY + 4.95, poleZ + 0.08);
         group.add(cross);
 
-        const cloth = new THREE.Mesh(clothGeo, bannerMat);
-        cloth.position.set(bx, topLocalY + 3.25, poleZ + 0.06);
+        const cloth = new THREE.Mesh(clothGeo.clone(), bannerMat);
+        this._trackGeo(cloth.geometry);
+        cloth.position.set(bx, topLocalY + 3.25, poleZ + clothOffsetZ);
         cloth.castShadow = true;
         group.add(cloth);
-        this._registerAnimatedCloth(cloth, (s.seed || 7) + i * 1.9, 0.24);
+        // Pole in cloth-local space: x = 0, z = -clothOffsetZ, radius 0.095 (+0.02 cloth thickness)
+        this._registerAnimatedCloth(cloth, (s.seed || 7) + i * 1.9, 0.24, {
+          x: 0,
+          z: -clothOffsetZ,
+          r: 0.115
+        });
       }
     }
   }
 
-  _registerAnimatedCloth(mesh, phase, amp = 0.20) {
+  _registerAnimatedCloth(mesh, phase, amp = 0.20, pole = null) {
     // Store base positions so we can animate smooth wind waves without drift
     const pos = mesh.geometry.attributes.position;
     const base = new Float32Array(pos.array.length);
     base.set(pos.array);
-    this._animatedBanners.push({ mesh, base, phase, amp });
+    const entry = { mesh, base, phase, amp, pole: null, vel: null };
+    if (pole) {
+      // Spring-driven cloth that physically collides with & bounces off its flag pole
+      entry.pole = pole;
+      entry.vel = new Float32Array(pos.count);
+    }
+    this._animatedBanners.push(entry);
   }
 
   /* ------------------------------------------------------------------------
@@ -3306,6 +3320,7 @@ export class World3D {
       v.mesh.rotation.x = Math.cos(t * v.speed * 0.75 + v.phase) * v.amp * 0.65;
     }
 
+    const clothDt = Math.min(safeDt, 1 / 30);
     for (let i = 0; i < this._animatedBanners.length; i++) {
       const b = this._animatedBanners[i];
       const posAttr = b.mesh.geometry.attributes.position;
@@ -3315,6 +3330,54 @@ export class World3D {
       const topY = base[1];
       const botY = base[(count - 1) * 3 + 1];
       const spanY = Math.max(0.1, topY - botY);
+
+      if (b.pole) {
+        // Gusty wind drives each vertex toward a wave target through a damped spring;
+        // the pole is a solid cylinder: cloth that swings into it stops at its surface and rebounds.
+        const pole = b.pole;
+        const vel = b.vel;
+        const gust = 0.75 + 0.45 * Math.sin(t * 0.63 + b.phase * 1.3) + 0.2 * Math.sin(t * 1.9 + b.phase);
+        const STIFF = 46;
+        const DAMP = 3.2;
+        const RESTITUTION = 0.55;
+        const SOFT_BAND = 0.32; // neighbouring cloth bends around the pole instead of slicing through it
+        for (let k = 0; k < count; k++) {
+          const bx = base[k * 3 + 0];
+          const by = base[k * 3 + 1];
+          const bz = base[k * 3 + 2];
+          const hang = Math.max(0, Math.min(1, (topY - by) / spanY));
+          if (hang <= 0.001) {
+            arr[k * 3 + 2] = bz;
+            vel[k] = 0;
+            continue;
+          }
+          const target = bz + Math.sin(t * 3.8 + b.phase - hang * 4.4 + bx * 1.6) * b.amp * gust * hang;
+          let z = arr[k * 3 + 2];
+          let v = vel[k];
+          v += (STIFF * (target - z) - DAMP * v) * clothDt;
+          z += v * clothDt;
+
+          // Pole collision (cloth-local XZ). Surface Z in front of the pole for this vertex column.
+          const dx = Math.abs(bx - pole.x);
+          let frontZ;
+          if (dx < pole.r) {
+            frontZ = pole.z + Math.sqrt(pole.r * pole.r - dx * dx);
+          } else if (dx < pole.r + SOFT_BAND) {
+            frontZ = pole.z - (dx - pole.r) * 0.9;
+          } else {
+            frontZ = -Infinity;
+          }
+          if (z < frontZ) {
+            z = frontZ;
+            if (v < 0) v = -v * RESTITUTION;
+          }
+          arr[k * 3 + 2] = z;
+          vel[k] = v;
+        }
+        posAttr.needsUpdate = true;
+        continue;
+      }
+
       for (let k = 0; k < count; k++) {
         const bx = base[k * 3 + 0];
         const by = base[k * 3 + 1];
