@@ -945,19 +945,231 @@ await test('Spatial Girona landmark loreZones trigger once per run, reset on loa
   assert.ok(hudSrc.includes('_pendingLore'), 'hud.js missing tutorial/whisper deferral guard');
 });
 
-// 23. Build outputs & Network-First SW v8 verification (if built)
+// 23. Decorative pedestal hitboxes & solid stair undersides (no clipping through pedestals or jumping up through stairs)
+await test('Decorative pedestals (braziers, shrines, checkpoints, La Lleona, lintel pillars) & stairs are true 3D solids', () => {
+  const engine = new Engine3D({ onEvent: () => {} });
+  engine.loadLevel(0);
+  engine.setUnlockAll(true);
+
+  const props = engine.getPropColliders();
+  const kinds = new Set(props.map((pr) => pr.kind));
+  for (const expectedKind of ['brazier', 'shrine_base', 'shrine_shaft', 'checkpoint_base', 'checkpoint_shaft', 'lleona', 'lintel_pillar']) {
+    assert.ok(kinds.has(expectedKind), `Missing prop collider kind '${expectedKind}' in Chapter I`);
+  }
+
+  // Test horizontal blocking AND standable top on every pedestal kind!
+  const testKinds = ['brazier', 'shrine_base', 'checkpoint_base', 'lleona', 'lintel_pillar'];
+  for (const k of testKinds) {
+    const pr = props.find((item) => item.kind === k);
+    assert.ok(pr, `Could not find prop collider '${k}'`);
+    const st = engine.getState();
+    const p = st.player;
+
+    if (k === 'lintel_pillar') {
+      // Lintel pillar frames the left (-X) rim of the causeway; walk left (-X) from the deck into its inner face
+      p.x = pr.x + pr.w * 0.5 + 1.1;
+      p.y = pr.y + 0.05;
+      p.z = pr.z;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.grounded = true;
+      p.state = 'run';
+      p.activeMove = null;
+
+      engine.setInput('left', true);
+      for (let f = 0; f < 35; f++) engine.update(1 / 60);
+      engine.setInput('left', false);
+
+      const minAllowedX = pr.x + pr.w * 0.5 + 0.36 - 0.04;
+      assert.ok(
+        p.x >= minAllowedX,
+        `Player clipped horizontally into ${k} pillar (x=${p.x.toFixed(3)}, expected >= ${minAllowedX.toFixed(3)})`
+      );
+      continue;
+    }
+
+    // Approach from +Z side horizontally into the pedestal center
+    p.x = pr.x;
+    p.y = pr.y + 0.05;
+    p.z = pr.z + pr.d * 0.5 + 1.1;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 0;
+    p.grounded = true;
+    p.state = 'run';
+    p.activeMove = null;
+
+    engine.setInput('forward', true);
+    for (let f = 0; f < 35; f++) engine.update(1 / 60);
+    engine.setInput('forward', false);
+
+    const minAllowedZ = pr.z + pr.d * 0.5 + 0.36 - 0.04;
+    assert.ok(
+      p.z >= minAllowedZ,
+      `Player clipped horizontally into ${k} pedestal (z=${p.z.toFixed(3)}, expected >= ${minAllowedZ.toFixed(3)})`
+    );
+
+    // Drop cleanly onto top of pedestal (except tall shafts topped by upper obelisk)
+    if (k === 'brazier' || k === 'lleona') {
+      p.x = pr.x;
+      p.z = pr.z;
+      p.y = pr.y + pr.h + 0.35;
+      p.vx = 0;
+      p.vy = -1.0;
+      p.vz = 0;
+      p.grounded = false;
+      for (let f = 0; f < 20; f++) engine.update(1 / 60);
+      assert.ok(p.grounded, `Player failed to land on top of ${k} pedestal`);
+      assert.ok(
+        Math.abs(p.y - (pr.y + pr.h)) < 0.06,
+        `Player Y on ${k} top mismatch (y=${p.y.toFixed(3)}, expected ${(pr.y + pr.h).toFixed(3)})`
+      );
+    }
+  }
+
+  // Verify ALL beams/stairs across ALL 3 chapters block upward jumps from underneath (both standard Jump & high-vy Reverse)
+  for (let lvlIdx = 0; lvlIdx < 3; lvlIdx++) {
+    engine.loadLevel(lvlIdx);
+    engine.setUnlockAll(true);
+    const lvl = engine.getState().level;
+    const timberStairs = (lvl.beams || []).filter((b) => b.kind === 'timber');
+    assert.ok(timberStairs.length >= 3, `Chapter ${lvlIdx} should have >= 3 timber Spire Ascent stairs`);
+
+    // Confirm consecutive timber stairs have non-overlapping Z footprints so climbing never snags on an overhang
+    for (let i = 1; i < timberStairs.length; i++) {
+      const prev = timberStairs[i - 1];
+      const curr = timberStairs[i];
+      const prevMinZ = prev.z - prev.d * 0.5;
+      const currMaxZ = curr.z + curr.d * 0.5;
+      assert.ok(
+        currMaxZ <= prevMinZ + 0.01,
+        `Chapter ${lvlIdx} stairs ${i - 1} & ${i} overlap in Z (${currMaxZ} > ${prevMinZ})`
+      );
+    }
+
+    // Stand directly underneath every beam/stair with walkable headroom and jump straight up at both normal & high vy!
+    const effH = CFG.PLAYER_HEIGHT;
+    const playerR = CFG.PLAYER_RADIUS;
+    for (const b of lvl.beams) {
+      const botY = b.y - b.h;
+      const underSolid = (lvl.solids || []).find(
+        (s) =>
+          b.x >= s.x - s.w * 0.5 &&
+          b.x <= s.x + s.w * 0.5 &&
+          b.z >= s.z - s.d * 0.5 &&
+          b.z <= s.z + s.d * 0.5 &&
+          s.y < b.y
+      );
+      const minSafeY = underSolid ? underSolid.y : botY - effH - 1.5;
+
+      if (botY - minSafeY < effH - 0.05) {
+        // Low bottom stair (< player height above base deck): cannot walk into/under it horizontally
+        const p = engine.getState().player;
+        p.x = b.x;
+        p.y = minSafeY;
+        p.z = b.z + b.d * 0.5 + 1.1;
+        p.vx = 0;
+        p.vy = 0;
+        p.vz = 0;
+        p.grounded = true;
+        p.state = 'run';
+        p.activeMove = null;
+        engine.setInput('forward', true);
+        for (let f = 0; f < 30; f++) engine.update(1 / 60);
+        engine.setInput('forward', false);
+        assert.ok(
+          p.z >= b.z + b.d * 0.5 + playerR - 0.04,
+          `Chapter ${lvlIdx} low stair at z=${b.z} let player clip underneath horizontally (z=${p.z.toFixed(3)})`
+        );
+        continue;
+      }
+
+      for (const jumpVy of [13.0, 16.8]) {
+        const p = engine.getState().player;
+        p.x = b.x;
+        p.z = b.z;
+        p.y = Math.max(minSafeY, botY - effH - 0.22);
+        p.vx = 0;
+        p.vy = jumpVy;
+        p.vz = 0;
+        p.grounded = false;
+        p.state = 'jump';
+        p.activeMove = null;
+
+        let passedThrough = false;
+        for (let f = 0; f < 18; f++) {
+          engine.update(1 / 60);
+          if (p.y + effH > botY + 0.05 && p.y < b.y) {
+            passedThrough = true;
+            break;
+          }
+          if (p.y >= b.y - 0.02) {
+            passedThrough = true;
+            break;
+          }
+        }
+        assert.equal(
+          passedThrough,
+          false,
+          `Chapter ${lvlIdx} beam at z=${b.z} allowed jump pass-through from underneath (vy=${jumpVy}, final y=${p.y.toFixed(2)}, botY=${botY.toFixed(2)})`
+        );
+      }
+    }
+
+    // Verify full step-by-step climbing of the staggered Spire Ascent staircase all the way to the summit!
+    const baseSolid = lvl.solids.find((s) => Math.abs(s.z - timberStairs[0].z) <= s.d * 0.5 + 1);
+    const summitSolid = lvl.solids.find(
+      (s) => s.y > timberStairs[timberStairs.length - 1].y && Math.abs(s.z - timberStairs[timberStairs.length - 1].z) < 10
+    );
+    assert.ok(baseSolid && summitSolid, `Chapter ${lvlIdx} missing Spire base or summit solid`);
+    const p = engine.getState().player;
+    p.x = 0;
+    p.y = baseSolid.y;
+    p.z = timberStairs[0].z + 2.2;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 0;
+    p.grounded = true;
+    p.state = 'idle';
+    p.activeMove = null;
+
+    const climbTargets = [...timberStairs, summitSolid];
+    for (let tIdx = 0; tIdx < climbTargets.length; tIdx++) {
+      const target = climbTargets[tIdx];
+      engine.setInput('forward', true);
+      engine.setInput('jump', true);
+      let landed = false;
+      for (let f = 0; f < 90; f++) {
+        if (f === 22) engine.setInput('jump', false);
+        if (p.z <= target.z) engine.setInput('forward', false);
+        engine.update(1 / 60);
+        if (p.grounded && Math.abs(p.y - target.y) < 0.08 && Math.abs(p.z - target.z) <= target.d * 0.5 + 0.4) {
+          landed = true;
+          break;
+        }
+      }
+      engine.setInput('forward', false);
+      engine.setInput('jump', false);
+      for (let s = 0; s < 4; s++) engine.update(1 / 60);
+      assert.ok(landed, `Chapter ${lvlIdx} failed to climb Spire step ${tIdx} (y=${p.y.toFixed(2)}, target y=${target.y})`);
+    }
+  }
+});
+
+// 24. Build outputs & Network-First SW v9 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v8 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v9 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v8'), 'sw.js missing babuino-3d-v8 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v9'), 'sw.js missing babuino-3d-v9 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
-    assert.ok(swSrc.includes('./assets/bundle.js?v=24'), 'sw.js missing ./assets/bundle.js?v=24');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=25'), 'sw.js missing ./assets/bundle.js?v=25');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=24'), 'index.html missing ./assets/styles.css?v=24');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=24'), 'index.html missing ./assets/bundle.js?v=24');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=25'), 'index.html missing ./assets/styles.css?v=25');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=25'), 'index.html missing ./assets/bundle.js?v=25');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');

@@ -227,10 +227,10 @@ function buildDawnOfTheCanopy() {
     makeBeam({ x: -0.8, y: 2.2, z: -93.8, w: 4.8, h: 0.45, d: 3.6, kind: 'stone_ledge' }),
     // Optional high-road bonus stone perch on s4
     makeBeam({ x: 0.6, y: 5.95, z: -152.5, w: 4.6, h: 0.45, d: 3.4, kind: 'stone_ledge' }),
-    // Watchtower Spire Ascent timber beams (2.0m steps up to s7 y=12.5)
-    makeBeam({ x: 0.0, y: 7.0, z: -218.2, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 9.0, z: -220.4, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 11.0, z: -222.2, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' })
+    // Watchtower Spire Ascent timber stairs (2.0m rise, clean non-overlapping Z stagger for solid undersides)
+    makeBeam({ x: 0.0, y: 7.0, z: -217.8, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 9.0, z: -220.0, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 11.0, z: -222.2, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' })
   ];
 
   const walls = [
@@ -412,11 +412,11 @@ function buildEmeraldAqueduct() {
   const beams = [
     // High-road bonus Crest stone perch extending from s1U over the crumbling gorge
     makeBeam({ x: -0.2, y: 3.45, z: -63.5, w: 4.0, h: 0.45, d: 3.8, kind: 'stone_ledge' }),
-    // 4-step Spire Ascent beams from s5 (y=5.0) to s6 (y=15.0)
-    makeBeam({ x: 0.0, y: 7.1, z: -190.0, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 9.2, z: -192.2, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 11.3, z: -194.4, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 13.4, z: -196.2, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' })
+    // 4-step Spire Ascent timber stairs from s5 (y=5.0) to s6 (y=15.0) with clean non-overlapping Z stagger
+    makeBeam({ x: 0.0, y: 7.1, z: -189.8, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 9.2, z: -192.0, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 11.3, z: -194.2, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 13.4, z: -196.4, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' })
   ];
 
   const walls = [
@@ -595,11 +595,11 @@ function buildCrimsonSanctum() {
   const beams = [
     // Elevated High-Road Sun Crest balcony above s3 (reached via Reverse/Cork!)
     makeBeam({ x: 0.0, y: 8.3, z: -114.0, w: 5.2, h: 0.48, d: 4.4, kind: 'stone_ledge' }),
-    // 4-step Grand Spire Ascent from s6 (y=6.2) to s7 (y=16.5)
-    makeBeam({ x: 0.0, y: 8.3, z: -210.0, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 10.4, z: -212.2, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 12.5, z: -214.4, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' }),
-    makeBeam({ x: 0.0, y: 14.6, z: -216.5, w: 4.6, h: 0.42, d: 2.4, kind: 'timber' })
+    // 4-step Grand Spire Ascent timber stairs from s6 (y=6.2) to s7 (y=16.5) with clean non-overlapping Z stagger
+    makeBeam({ x: 0.0, y: 8.3, z: -209.8, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 10.4, z: -212.0, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 12.5, z: -214.2, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' }),
+    makeBeam({ x: 0.0, y: 14.6, z: -216.4, w: 4.6, h: 0.42, d: 2.0, kind: 'timber' })
   ];
 
   const walls = [

@@ -396,10 +396,127 @@ export class Engine3D {
     this._shakeMag = 0;
     this._shakePhase = 0;
 
+    this._propColliders = this._buildPropColliders(lvl);
     this._updateSensors();
     this._snapCameraImmediate();
 
     return this.getState();
+  }
+
+  getPropColliders() {
+    return Array.isArray(this._propColliders) ? this._propColliders : [];
+  }
+
+  _buildPropColliders(lvl) {
+    const props = [];
+    if (!lvl) return props;
+
+    // 1. Stone Fire Braziers (matching World3D._buildBrazier: base 0.84m, bowl rim 1.12m, height 1.22m)
+    if (Array.isArray(lvl.braziers)) {
+      for (let i = 0; i < lvl.braziers.length; i++) {
+        const br = lvl.braziers[i];
+        props.push({
+          x: br.x,
+          y: br.y,
+          z: br.z,
+          w: 0.92,
+          h: 1.22,
+          d: 0.92,
+          kind: 'brazier'
+        });
+      }
+    }
+
+    // 2. Solar Mastery Shrine Steles (matching World3D._buildShrine steleOffsetX & stepped plinth + obelisk)
+    if (Array.isArray(lvl.shrines)) {
+      for (let i = 0; i < lvl.shrines.length; i++) {
+        const sh = lvl.shrines[i];
+        const steleOffsetX = Math.abs(sh.x) < 1.3 ? -2.35 : 0;
+        const sx = sh.x + steleOffsetX;
+        props.push({
+          x: sx,
+          y: sh.y,
+          z: sh.z,
+          w: 1.34,
+          h: 0.62,
+          d: 1.34,
+          kind: 'shrine_base'
+        });
+        props.push({
+          x: sx,
+          y: sh.y + 0.62,
+          z: sh.z,
+          w: 0.88,
+          h: 2.35,
+          d: 0.54,
+          kind: 'shrine_shaft'
+        });
+      }
+    }
+
+    // 3. Checkpoint Obelisks (matching World3D._buildCheckpoint offsetX = 2.8)
+    if (Array.isArray(lvl.checkpoints)) {
+      for (let i = 0; i < lvl.checkpoints.length; i++) {
+        const cp = lvl.checkpoints[i];
+        const cx = cp.x + 2.8;
+        props.push({
+          x: cx,
+          y: cp.y,
+          z: cp.z,
+          w: 1.12,
+          h: 0.45,
+          d: 1.12,
+          kind: 'checkpoint_base'
+        });
+        props.push({
+          x: cx,
+          y: cp.y + 0.45,
+          z: cp.z,
+          w: 0.72,
+          h: 3.10,
+          d: 0.72,
+          kind: 'checkpoint_shaft'
+        });
+      }
+    }
+
+    // 4. Chapter I La Lleona Stone Lioness Column (matching World3D._buildGironaLionessColumn)
+    if ((lvl.index || 0) === 0 && Array.isArray(lvl.solids) && lvl.solids.length > 0) {
+      const gateSolid = lvl.solids[0];
+      const lx = gateSolid.x - Math.min(3.5, gateSolid.w * 0.44);
+      const lz = Math.min(-3.2, gateSolid.z + gateSolid.d * 0.36);
+      props.push({
+        x: lx,
+        y: gateSolid.y,
+        z: lz,
+        w: 0.86,
+        h: 2.94,
+        d: 0.86,
+        kind: 'lleona'
+      });
+    }
+
+    // 5. Low Archway Lintel Left Support Pillars (matching World3D._buildLintel leftPillar)
+    if (Array.isArray(lvl.lintels)) {
+      for (let i = 0; i < lvl.lintels.length; i++) {
+        const l = lvl.lintels[i];
+        const bottomY = l.bottomY != null ? l.bottomY : (l.y - l.h);
+        const clearance = l.clearance != null ? l.clearance : 2.55;
+        const floorY = typeof l.floorY === 'number' ? l.floorY : (bottomY - clearance);
+        const pillarH = Math.max(1.2, l.y - floorY);
+        props.push({
+          x: l.x - (l.w * 0.5 + 0.42),
+          y: floorY,
+          z: l.z,
+          w: 0.95,
+          h: pillarH,
+          d: l.d * 0.92,
+          kind: 'lintel_pillar'
+        });
+      }
+    }
+
+    return props;
   }
 
   setUnlockAll(enabled) {
@@ -1559,7 +1676,7 @@ export class Engine3D {
   _resolveCeilingHit(box, r, effH, prevY) {
     const p = this.player;
     const botY = box.y - box.h;
-    if (!(p.vy > 0 && prevY + effH <= botY + 0.28 && p.y + effH > botY)) return;
+    if (!(p.vy > 0 && prevY + effH <= botY + 0.38 && p.y + effH > botY)) return;
 
     const minX = box.x - box.w * 0.5;
     const maxX = box.x + box.w * 0.5;
@@ -1588,7 +1705,7 @@ export class Engine3D {
       return;
     }
 
-    // Solid overhead bonk (e.g. plain Jump hitting a low stone archway lintel!)
+    // Solid overhead bonk (e.g. plain Jump hitting a low stone archway lintel or stair underside!)
     p.y = botY - effH;
     p.vy = 0;
   }
@@ -1606,8 +1723,10 @@ export class Engine3D {
     this._resolveHorizontalCollisions(lvl.solids, r, effH, 'solid');
     this._resolveHorizontalCollisions(lvl.crumblePlatforms, r, effH, 'crumble');
     this._resolveHorizontalCollisions(lvl.lintels, r, effH, 'solid');
+    this._resolveHorizontalCollisions(lvl.beams, r, effH, 'solid');
     this._resolveHorizontalCollisions(lvl.vaults, r, effH, 'vault');
     this._resolveHorizontalCollisions(lvl.walls, r, effH, 'wall');
+    this._resolveHorizontalCollisions(this._propColliders, r, effH, 'prop');
 
     // 2. Vertical integration (Y)
     p.y += p.vy * dt;
@@ -1703,15 +1822,33 @@ export class Engine3D {
       }
     }
 
-    // Resolve one-way beams (landing from above only)
+    // Resolve decorative pedestal & pillar tops (braziers, Solar Shrines, Checkpoints, La Lleona, lintel pillars)
+    if (Array.isArray(this._propColliders)) {
+      for (let i = 0; i < this._propColliders.length; i++) {
+        const pr = this._propColliders[i];
+        const minX = pr.x - pr.w * 0.5;
+        const maxX = pr.x + pr.w * 0.5;
+        const minZ = pr.z - pr.d * 0.5;
+        const maxZ = pr.z + pr.d * 0.5;
+        if (p.x + r <= minX || p.x - r >= maxX || p.z + r <= minZ || p.z - r >= maxZ) continue;
+
+        const topY = pr.y + pr.h;
+        if (p.vy <= 0 && prevY >= topY - 0.32 && p.y <= topY + 0.03) {
+          p.y = topY;
+          p.vy = 0;
+          p.grounded = true;
+        }
+      }
+    }
+
+    // Resolve stairs & stone balconies (beams) as TRUE 3D SOLIDS: standable top + solid underside bonk!
     if (Array.isArray(lvl.beams)) {
-      const margin = 0.14;
       for (let i = 0; i < lvl.beams.length; i++) {
         const b = lvl.beams[i];
-        const minX = b.x - b.w * 0.5 - margin;
-        const maxX = b.x + b.w * 0.5 + margin;
-        const minZ = b.z - b.d * 0.5 - margin;
-        const maxZ = b.z + b.d * 0.5 + margin;
+        const minX = b.x - b.w * 0.5;
+        const maxX = b.x + b.w * 0.5;
+        const minZ = b.z - b.d * 0.5;
+        const maxZ = b.z + b.d * 0.5;
         if (p.x + r <= minX || p.x - r >= maxX || p.z + r <= minZ || p.z - r >= maxZ) continue;
 
         const topY = b.y;
@@ -1719,6 +1856,8 @@ export class Engine3D {
           p.y = topY;
           p.vy = 0;
           p.grounded = true;
+        } else if (p.vy > 0) {
+          this._resolveCeilingHit(b, r, effH, prevY);
         }
       }
     }

@@ -47,3 +47,7 @@
 - **UI Coordination & Legibility**: Render whispers as box-free golden-ivory italic text with multi-layer soft shadow fading after `3.8s`, anchored in the unobstructed bottom-center corridor on Mobile Landscape (`left: 136px; right: 296px; bottom: 52px;`). Suppress and queue (`_pendingLore`) whispers whenever a Solar Shrine Tutorial Banner is active so two reading elements never compete or collide.
 - **Pacing Adjustment**: Spaced Chapter I `shrine_kong` from `z = -6.2` to `z = -10.5` on `s0` so *La Lleona*'s opening whisper at `z = -3.2` gets clean breathing room before the Kong Shrine Tutorial Banner fires.
 
+## 2026-12-28 — True 3D Solid Stairs (`beams`) & Visual-Matched Pedestal Colliders (`babuino-3d-v9`)
+- **Decision**: Derive `_propColliders` inside `Engine3D._buildPropColliders(lvl)` using the exact world offsets and bounding dimensions rendered by `World3D` (Braziers, Solar Shrine steles, Checkpoint obelisks, Ch I *La Lleona* column, Lintel left support pillars), and upgrade `level.beams` from one-way pass-through ledges into full 3D solids (horizontal sides + solid `_resolveCeilingHit` undersides with `0.38m` vertical sweep tolerance).
+- **Stair Geometry Rule**: Keep all Spire Ascent timber stair steps cleanly non-overlapping in Z (`d: 2.0`, `2.2m` step pitch = `0.2m` clear horizontal separation) so solid undersides never create false overhead snagging while climbing step-by-step, yet jumping from underneath any step or stone balcony bonks cleanly.
+
