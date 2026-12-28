@@ -150,6 +150,10 @@ function makeCue(x, y, z, moveId, text) {
   return { x, y, z, moveId, text };
 }
 
+function makeLoreZone({ id, z, radius = 4.0, loreKey }) {
+  return { id, z, radius, loreKey, triggered: false };
+}
+
 /* --------------------------------------------------------------------------
  * Chapter I: Sunlit Canopy Steps (Golden-Amber Sunlit Jungle Terraces)
  * Progressive 7-Shrine Mastery Path:
@@ -190,13 +194,13 @@ function buildDawnOfTheCanopy() {
   ];
 
   const shrines = [
-    makeShrineOn(s0, { id: 'shrine_kong', offsetX: 0.0, z: -6.2, moveId: 'kong', loreKey: 'seq1_lore_1' }),
+    makeShrineOn(s0, { id: 'shrine_kong', offsetX: 0.0, z: -10.5, moveId: 'kong' }),
     makeShrineOn(s1, { id: 'shrine_thief', offsetX: 0.0, z: -35.2, moveId: 'thief' }),
     makeShrineOn(s2, { id: 'shrine_frontflip', offsetX: 0.0, z: -77.2, moveId: 'frontflip' }),
     makeShrineOn(s3, { id: 'shrine_sideflip', offsetX: 0.0, z: -112.5, moveId: 'sideflip' }),
     makeShrineOn(s3, { id: 'shrine_reverse', offsetX: 0.0, z: -133.2, moveId: 'reverse' }),
     makeShrineOn(s4, { id: 'shrine_gainer', offsetX: 0.0, z: -162.8, moveId: 'gainer' }),
-    makeShrineOn(s5, { id: 'shrine_cork', offsetX: 0.0, z: -188.0, moveId: 'cork', loreKey: 'seq1_lore_4' })
+    makeShrineOn(s5, { id: 'shrine_cork', offsetX: 0.0, z: -188.0, moveId: 'cork' })
   ];
 
   const vaults = [
@@ -294,8 +298,15 @@ function buildDawnOfTheCanopy() {
   ];
 
   const checkpoints = [
-    makeCheckpointOn(s2, 0.0, -73.8, 'seq1_lore_2'),
-    makeCheckpointOn(s4, 0.0, -144.8, 'seq1_lore_3')
+    makeCheckpointOn(s2, 0.0, -73.8),
+    makeCheckpointOn(s4, 0.0, -144.8)
+  ];
+
+  const loreZones = [
+    makeLoreZone({ id: 'ch1_lleona', z: -3.2, radius: 2.2, loreKey: 'seq1_lore_1' }),
+    makeLoreZone({ id: 'ch1_el_call', z: -48.0, radius: 4.5, loreKey: 'seq1_lore_2' }),
+    makeLoreZone({ id: 'ch1_ninety_steps', z: -148.0, radius: 4.5, loreKey: 'seq1_lore_3' }),
+    makeLoreZone({ id: 'ch1_dawn_spire', z: -215.5, radius: 4.5, loreKey: 'seq1_lore_4' })
   ];
 
   return {
@@ -321,6 +332,7 @@ function buildDawnOfTheCanopy() {
     waterfalls,
     cues,
     checkpoints,
+    loreZones,
     viewpoint: {
       x: 0.0,
       y: s7.y,
@@ -423,7 +435,7 @@ function buildEmeraldAqueduct() {
   ];
 
   const relics = [
-    makeRelic('a_01', 0.0, 1.35, -9.5, 'feather', 'seq2_lore_1'),
+    makeRelic('a_01', 0.0, 1.35, -9.5, 'feather'),
     makeRelic('a_02', -0.5, 2.5, -24.8, 'feather'),
     makeRelic('a_03', -1.0, 4.8, -44.5, 'crest'),
     makeRelic('a_04', -0.2, 4.9, -63.5, 'crest'),
@@ -432,7 +444,7 @@ function buildEmeraldAqueduct() {
     makeRelic('a_07', 0.2, 3.0, -118.0, 'crest'),
     makeRelic('a_08', -0.6, 1.9, -143.5, 'feather'),
     makeRelic('a_09', 0.6, 5.1, -169.0, 'feather'),
-    makeRelic('a_10', 0.3, 6.8, -182.0, 'crest', 'seq2_lore_4'),
+    makeRelic('a_10', 0.3, 6.8, -182.0, 'crest'),
     makeRelic('a_11', 0.0, 16.5, -200.9, 'crest'),
     makeRelic('a_12', 0.0, 9.2, -214.0, 'feather')
   ];
@@ -473,8 +485,15 @@ function buildEmeraldAqueduct() {
   ];
 
   const checkpoints = [
-    makeCheckpointOn(s2, 0.0, -86.2, 'seq2_lore_2'),
-    makeCheckpointOn(s3, 0.0, -127.2, 'seq2_lore_3')
+    makeCheckpointOn(s2, 0.0, -86.2),
+    makeCheckpointOn(s3, 0.0, -127.2)
+  ];
+
+  const loreZones = [
+    makeLoreZone({ id: 'ch2_onyar_houses', z: -10.0, radius: 3.5, loreKey: 'seq2_lore_1' }),
+    makeLoreZone({ id: 'ch2_crumbling_mortar', z: -62.0, radius: 4.5, loreKey: 'seq2_lore_2' }),
+    makeLoreZone({ id: 'ch2_pont_eiffel', z: -92.0, radius: 4.5, loreKey: 'seq2_lore_3' }),
+    makeLoreZone({ id: 'ch2_twin_cascades', z: -162.0, radius: 4.5, loreKey: 'seq2_lore_4' })
   ];
 
   return {
@@ -500,6 +519,7 @@ function buildEmeraldAqueduct() {
     waterfalls,
     cues,
     checkpoints,
+    loreZones,
     viewpoint: {
       x: 0.0,
       y: s6.y,
@@ -598,7 +618,7 @@ function buildCrimsonSanctum() {
   ];
 
   const relics = [
-    makeRelic('s_01', 0.0, 1.35, -16.5, 'feather', 'seq3_lore_1'),
+    makeRelic('s_01', 0.0, 1.35, -16.5, 'feather'),
     makeRelic('s_02', -0.5, 2.8, -30.0, 'feather'),
     makeRelic('s_03', -1.0, 2.2, -56.6, 'feather'),
     makeRelic('s_04', 0.5, 2.4, -73.2, 'feather'),
@@ -607,7 +627,7 @@ function buildCrimsonSanctum() {
     makeRelic('s_07', -0.5, 7.6, -131.5, 'crest'),
     makeRelic('s_08', -1.0, 6.2, -155.5, 'feather'),
     makeRelic('s_09', -0.25, 6.1, -169.2, 'feather'),
-    makeRelic('s_10', 0.0, 8.2, -201.8, 'crest', 'seq3_lore_4'),
+    makeRelic('s_10', 0.0, 8.2, -201.8, 'crest'),
     makeRelic('s_11', 0.0, 18.0, -221.2, 'crest'),
     makeRelic('s_12', 0.0, 10.6, -234.5, 'feather')
   ];
@@ -653,8 +673,15 @@ function buildCrimsonSanctum() {
   ];
 
   const checkpoints = [
-    makeCheckpointOn(s2, 0.0, -86.0, 'seq3_lore_2'),
-    makeCheckpointOn(s4, 0.0, -141.0, 'seq3_lore_3')
+    makeCheckpointOn(s2, 0.0, -86.0),
+    makeCheckpointOn(s4, 0.0, -141.0)
+  ];
+
+  const loreZones = [
+    makeLoreZone({ id: 'ch3_old_arches', z: -14.0, radius: 3.5, loreKey: 'seq3_lore_1' }),
+    makeLoreZone({ id: 'ch3_muralles', z: -112.0, radius: 4.5, loreKey: 'seq3_lore_2' }),
+    makeLoreZone({ id: 'ch3_les_mosques', z: -152.0, radius: 4.5, loreKey: 'seq3_lore_3' }),
+    makeLoreZone({ id: 'ch3_bell_spire', z: -210.0, radius: 4.5, loreKey: 'seq3_lore_4' })
   ];
 
   return {
@@ -680,6 +707,7 @@ function buildCrimsonSanctum() {
     waterfalls,
     cues,
     checkpoints,
+    loreZones,
     viewpoint: {
       x: 0.0,
       y: s7.y,
@@ -879,6 +907,21 @@ export function validateLevels() {
       const cp = lvl.checkpoints[ci];
       if (!findSupportingSolid(lvl.solids, cp.x, cp.y, cp.z, 0.5, 0.5)) {
         errors.push(`${tag}: checkpoint[${ci}] at (${cp.x}, ${cp.y}, ${cp.z}) is not flush inside a solid`);
+      }
+    }
+
+    // 8b. Spatial landmark loreZones check
+    const loreZones = Array.isArray(lvl.loreZones) ? lvl.loreZones : [];
+    if (loreZones.length !== 4) {
+      errors.push(`${tag}: expected 4 spatial loreZones, found ${loreZones.length}`);
+    }
+    for (let lzi = 0; lzi < loreZones.length; lzi++) {
+      const lz = loreZones[lzi];
+      if (!lz.id || !lz.loreKey || typeof lz.z !== 'number' || !(lz.radius > 0)) {
+        errors.push(`${tag}: loreZone[${lzi}] missing id/loreKey/z/radius`);
+      }
+      if (lz.triggered !== false) {
+        errors.push(`${tag}: loreZone[${lzi}] (${lz.id}) must start with triggered === false`);
       }
     }
 

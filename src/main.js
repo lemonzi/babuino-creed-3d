@@ -316,29 +316,29 @@ function setUnlockAll(val) {
 }
 
 function setScreen(mode, data) {
-  if (mode !== 'title' && mode !== 'briefing' && mode !== 'playing' && mode !== 'pause' && mode !== 'complete') {
+  const normalized = mode === 'briefing' ? 'playing' : mode;
+  if (normalized !== 'title' && normalized !== 'playing' && normalized !== 'pause' && normalized !== 'complete') {
     return;
   }
-  screenMode = mode;
-  if (mode !== 'playing') {
+  screenMode = normalized;
+  if (normalized !== 'playing') {
     clearInputs();
   }
   if (engine) {
-    const engineMode = mode === 'briefing' ? 'title' : mode;
     if (typeof engine.setScreenMode === 'function') {
-      engine.setScreenMode(engineMode);
+      engine.setScreenMode(normalized);
     } else {
-      engine.screenMode = engineMode;
+      engine.screenMode = normalized;
     }
   }
   if (canvas) {
-    canvas.classList.toggle('is-playing-desktop', mode === 'playing' && inputMode === 'desktop');
-    if (mode !== 'playing') {
+    canvas.classList.toggle('is-playing-desktop', normalized === 'playing' && inputMode === 'desktop');
+    if (normalized !== 'playing') {
       canvas.classList.remove('is-orbiting');
     }
   }
   if (hud && typeof hud.showScreen === 'function') {
-    hud.showScreen(mode, data || getCurrentState());
+    hud.showScreen(normalized, data || getCurrentState());
   }
 }
 
@@ -426,26 +426,11 @@ function tryLockLandscape() {
 
 function openBriefing(levelIdx) {
   const targetIdx = typeof levelIdx === 'number' ? levelIdx : selectedLevel;
-  const st = loadLevel(targetIdx, true);
-  setScreen('briefing', st);
+  startGame(targetIdx);
 }
 
 function beginMemory() {
-  tryLockLandscape();
-  unlockAudio();
-  const st = getCurrentState();
-  if (audio && typeof audio.startAmbience === 'function' && st.level) {
-    audio.startAmbience(st.level.theme || 'dawn');
-  }
-  setScreen('playing', st);
-  if (hud && typeof hud.showCallout === 'function' && st.level) {
-    const lvText = getLevelText(selectedLevel);
-    hud.showCallout(
-      (lvText && lvText.name) || st.level.name || `CHAPTER ${selectedLevel + 1}`,
-      (lvText && lvText.subtitle) || st.level.subtitle || t('callout.startFallbackSub'),
-      'gold'
-    );
-  }
+  startGame(selectedLevel);
 }
 
 function startGame(levelIdx) {
@@ -625,7 +610,9 @@ function handleEvent(type, payload) {
           : t('callout.featherSub');
         hud.showCallout(t('callout.featherTitle'), sub, 'gold');
       }
-      triggerLoreWhisper(p.loreKey ?? (p.relic && p.relic.loreKey), lvlIdx, false);
+      if (p.loreKey || (p.relic && p.relic.loreKey)) {
+        triggerLoreWhisper(p.loreKey || p.relic.loreKey, lvlIdx, false);
+      }
       break;
     }
 
@@ -829,20 +816,10 @@ function onKeyDown(e) {
     return;
   }
 
-  // Title Screen quick open briefing
+  // Title Screen quick start straight into live 3D gameplay
   if (screenMode === 'title') {
     if ((code === 'Enter' || code === 'Space') && !isRepeat) {
-      openBriefing(selectedLevel);
-    }
-    return;
-  }
-
-  // Memory Briefing quick begin / back
-  if (screenMode === 'briefing') {
-    if ((code === 'Enter' || code === 'Space') && !isRepeat) {
-      beginMemory();
-    } else if (code === 'Escape' && !isRepeat) {
-      setScreen('title');
+      startGame(selectedLevel);
     }
     return;
   }
@@ -1243,13 +1220,7 @@ function pollGamepad(dt) {
       const st = loadLevel(nextIdx, true);
       setScreen('title', st);
     } else if (jp0 || jp9) {
-      openBriefing(selectedLevel);
-    }
-  } else if (screenMode === 'briefing') {
-    if (jp0 || jp9) {
-      beginMemory();
-    } else if (jp1) {
-      setScreen('title');
+      startGame(selectedLevel);
     }
   } else if (screenMode === 'pause') {
     if (jp0 || jp9 || jp1) {
@@ -1260,7 +1231,7 @@ function pollGamepad(dt) {
   } else if (screenMode === 'complete') {
     if (jp0) {
       if (selectedLevel + 1 < LEVELS.length) {
-        openBriefing(selectedLevel + 1);
+        startGame(selectedLevel + 1);
       } else {
         startGame(selectedLevel);
       }
@@ -1896,12 +1867,11 @@ function init() {
         setUnlockAll(!unlockAllFlag);
       },
       onSelectLevel: (idx) => {
-        const keepTitle = screenMode === 'title';
-        const st = loadLevel(idx, keepTitle);
-        if (keepTitle) {
+        if (screenMode === 'title') {
+          const st = loadLevel(idx, true);
           setScreen('title', st);
         } else {
-          openBriefing(idx);
+          startGame(idx);
         }
       },
       onMove: (moveId) => {

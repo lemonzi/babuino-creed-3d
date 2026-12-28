@@ -342,6 +342,7 @@ export class HUD {
     this._unlockPulseTimers = Object.create(null);
     this._activeTutorialMoveId = null;
     this._activeLoreInfo = null;
+    this._pendingLore = null;
     this._cinemaLevelIdx = -1;
     this._lastState = null;
     this._inputMode = 'desktop';
@@ -392,7 +393,6 @@ export class HUD {
     const order = getMoveOrder();
     const levels = getLevels();
     const titleCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
-    const briefCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const pauseCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const completeCrestSvg = spriteSvg('getCrestSvg', undefined, fallbackCrestSvg);
     const featherSvg = spriteSvg('getFeatherSvg', undefined, fallbackFeatherSvg);
@@ -602,10 +602,9 @@ export class HUD {
           '</div>' +
         '</div>' +
 
-        // Atmospheric 1-Line In-Run Lore Whisper Toast (Relics / Checkpoints / Shrines)
+        // Feather-Light Single-Line Environmental Lore Whisper (3D Girona Landmarks)
         '<div class="ac-lore-slot" aria-live="polite" aria-atomic="true">' +
           '<div class="ac-lore-toast" data-ref="loreToast">' +
-            '<span class="ac-lore-kicker" data-i18n="lore.kicker">' + escapeHtml(t('lore.kicker')) + '</span>' +
             '<span class="ac-lore-text" data-ref="loreText"></span>' +
           '</div>' +
         '</div>' +
@@ -713,36 +712,6 @@ export class HUD {
               '<span><kbd class="ac-kbd">F</kbd><span data-i18n="controls.synchronize">' + escapeHtml(t('controls.synchronize')) + '</span></span>' +
               '<span class="ac-controls-gp-pill"><kbd class="ac-kbd ac-kbd-gp">XBOX / PS / DECK</kbd><span data-i18n="controls.titleGamepadHint">' + escapeHtml(t('controls.titleGamepadHint')) + '</span></span>' +
             '</div>' +
-          '</div>' +
-        '</div>' +
-      '</section>' +
-
-      // ==================== ANIMUS MEMORY BRIEFING OVERLAY ====================
-      '<section class="ac-overlay ac-brief-overlay ac-hidden" data-screen="briefing" role="dialog" aria-modal="true" data-i18n-aria="brief.screenAria" aria-label="' + escapeHtml(t('brief.screenAria')) + '">' +
-        '<div class="ac-bevel ac-brief-card">' +
-          '<div class="ac-bevel-body ac-brief-body">' +
-            '<div class="ac-brief-head">' +
-              '<span class="ac-brief-crest">' + briefCrestSvg + '</span>' +
-              '<div class="ac-brief-meta">' +
-                '<div class="ac-brief-kicker" data-i18n="brief.kicker">' + escapeHtml(t('brief.kicker')) + '</div>' +
-                '<div class="ac-brief-act" data-ref="briefAct">' + escapeHtml(initLevelText.actBadge) + '</div>' +
-                '<h2 class="ac-brief-title" data-ref="briefTitle">' + escapeHtml(initLevelText.name) + '</h2>' +
-                '<div class="ac-brief-era" data-ref="briefEra">' + escapeHtml(initLevelText.eraLocation) + '</div>' +
-              '</div>' +
-            '</div>' +
-
-            '<div class="ac-brief-lines" data-ref="briefLines"></div>' +
-
-            '<div class="ac-cta-row">' +
-              '<button type="button" class="ac-btn-primary" data-action="begin-memory">' +
-                '<span class="ac-btn-primary-inner" data-i18n="brief.beginMemory">' + escapeHtml(t('brief.beginMemory')) + '</span>' +
-              '</button>' +
-              '<button type="button" class="ac-btn-secondary" data-action="title">' +
-                '<span class="ac-btn-secondary-inner" data-i18n="brief.backTitle">' + escapeHtml(t('brief.backTitle')) + '</span>' +
-              '</button>' +
-            '</div>' +
-
-            '<div class="ac-brief-skip-hint" data-i18n="brief.skipHint">' + escapeHtml(t('brief.skipHint')) + '</div>' +
           '</div>' +
         '</div>' +
       '</section>' +
@@ -920,7 +889,7 @@ export class HUD {
     const q = (sel) => this._root.querySelector(sel);
     this._el.hudLayer = q('[data-layer="hud"]');
     this._el.titleScreen = q('[data-screen="title"]');
-    this._el.briefScreen = q('[data-screen="briefing"]');
+    this._el.briefScreen = null;
     this._el.pauseScreen = q('[data-screen="pause"]');
     this._el.completeScreen = q('[data-screen="complete"]');
     this._el.rotateOverlay = q('[data-ref="rotateOverlay"]');
@@ -978,11 +947,6 @@ export class HUD {
     this._el.touchVaultBtn = q('[data-ref="touchVaultBtn"]');
     this._el.touchJumpBtn = q('[data-ref="touchJumpBtn"]');
 
-    this._el.briefAct = q('[data-ref="briefAct"]');
-    this._el.briefTitle = q('[data-ref="briefTitle"]');
-    this._el.briefEra = q('[data-ref="briefEra"]');
-    this._el.briefLines = q('[data-ref="briefLines"]');
-
     this._el.pauseSeqSub = q('[data-ref="pauseSeqSub"]');
     this._el.unlockAllBtn = q('[data-ref="unlockAllBtn"]');
     this._el.unlockAllLabel = q('[data-ref="unlockAllLabel"]');
@@ -1024,24 +988,11 @@ export class HUD {
       this._el.victoryTiles[vicNodes[v].getAttribute('data-victory-move')] = vicNodes[v];
     }
 
-    this._syncBriefing(0);
     this._bindEvents();
   }
 
-  _syncBriefing(levelIndex) {
-    const idx = Math.max(0, Number(levelIndex) | 0);
-    const lvText = getLevelText(idx);
-    if (this._el.briefAct) this._el.briefAct.textContent = lvText.actBadge || lvText.seqBadge;
-    if (this._el.briefTitle) this._el.briefTitle.textContent = lvText.name;
-    if (this._el.briefEra) this._el.briefEra.textContent = lvText.eraLocation || lvText.subtitle;
-    if (this._el.briefLines) {
-      const lines = Array.isArray(lvText.briefLines) ? lvText.briefLines : [];
-      let html = '';
-      for (let i = 0; i < lines.length; i++) {
-        html += '<p class="ac-brief-line">' + escapeHtml(lines[i]) + '</p>';
-      }
-      this._el.briefLines.innerHTML = html;
-    }
+  _syncBriefing() {
+    // Lore is woven directly into 3D world landmarks; no blocking briefing modal.
   }
 
   _applyTranslations() {
@@ -1336,18 +1287,18 @@ export class HUD {
           break;
         case 'start':
           this._tryLockLandscape();
-          if (typeof this._cb.onOpenBriefing === 'function') {
-            this._cb.onOpenBriefing(this._selectedLevel);
-          } else if (typeof this._cb.onStart === 'function') {
+          if (typeof this._cb.onStart === 'function') {
             this._cb.onStart(this._selectedLevel);
+          } else if (typeof this._cb.onOpenBriefing === 'function') {
+            this._cb.onOpenBriefing(this._selectedLevel);
           }
           break;
         case 'begin-memory':
           this._tryLockLandscape();
-          if (typeof this._cb.onBeginMemory === 'function') {
-            this._cb.onBeginMemory(this._selectedLevel);
-          } else if (typeof this._cb.onStart === 'function') {
+          if (typeof this._cb.onStart === 'function') {
             this._cb.onStart(this._selectedLevel);
+          } else if (typeof this._cb.onBeginMemory === 'function') {
+            this._cb.onBeginMemory(this._selectedLevel);
           }
           break;
         case 'install':
@@ -1366,10 +1317,10 @@ export class HUD {
           const levels = getLevels();
           const nextIdx = (this._selectedLevel + 1) % levels.length;
           this._setSelectedLevel(nextIdx);
-          if (typeof this._cb.onOpenBriefing === 'function') {
-            this._cb.onOpenBriefing(nextIdx);
-          } else if (typeof this._cb.onStart === 'function') {
+          if (typeof this._cb.onStart === 'function') {
             this._cb.onStart(nextIdx);
+          } else if (typeof this._cb.onOpenBriefing === 'function') {
+            this._cb.onOpenBriefing(nextIdx);
           } else if (typeof this._cb.onSelectLevel === 'function') {
             this._cb.onSelectLevel(nextIdx);
           }
@@ -1723,12 +1674,11 @@ export class HUD {
   }
 
   showScreen(name, data) {
-    this._screen = name || 'title';
+    this._screen = name === 'briefing' ? 'playing' : (name || 'title');
     if (data) this._lastState = data;
     if (!this._root) return;
 
     const isTitle = this._screen === 'title';
-    const isBriefing = this._screen === 'briefing';
     const isPlaying = this._screen === 'playing';
     const isPause = this._screen === 'pause';
     const isComplete = this._screen === 'complete';
@@ -1739,10 +1689,6 @@ export class HUD {
       this._el.titleScreen.classList.toggle('ac-hidden', !isTitle);
       this._el.titleScreen.inert = !isTitle;
     }
-    if (this._el.briefScreen) {
-      this._el.briefScreen.classList.toggle('ac-hidden', !isBriefing);
-      this._el.briefScreen.inert = !isBriefing;
-    }
     if (this._el.pauseScreen) {
       this._el.pauseScreen.classList.toggle('ac-hidden', !isPause);
       this._el.pauseScreen.inert = !isPause;
@@ -1752,7 +1698,7 @@ export class HUD {
       this._el.completeScreen.inert = !isComplete;
     }
     if (this._el.hudLayer) {
-      this._el.hudLayer.classList.toggle('is-dimmed', isTitle || isBriefing);
+      this._el.hudLayer.classList.toggle('is-dimmed', isTitle);
       this._el.hudLayer.inert = !isPlaying;
     }
     if (this._el.rotateOverlay) {
@@ -1760,8 +1706,9 @@ export class HUD {
     }
     if (!isPlaying) {
       this._resetJoystick();
+      this._pendingLore = null;
       this.hideTutorialBanner();
-      this.hideLoreWhisper();
+      this.hideLoreWhisper(true);
       if (!isComplete) {
         this.hideCinematicQuote();
       }
@@ -1776,9 +1723,6 @@ export class HUD {
       this._setSelectedLevel(data.levelIndex);
     }
 
-    if (isBriefing) {
-      this._syncBriefing(this._selectedLevel);
-    }
     if (isPause || isComplete) {
       this._syncCodexAndVictory(data || this._lastState);
     }
@@ -1848,10 +1792,11 @@ export class HUD {
 
   showTutorialBanner(moveId) {
     if (!this._el.tutorialBanner || !moveId) return;
-    // Clear any competing callout so center-top never overlaps
+    // Clear any competing callout or lore whisper so banners NEVER stack or visually collide
     if (this._el.callout) {
       this._el.callout.classList.remove('is-visible', 'is-fading');
     }
+    this.hideLoreWhisper(false);
     if (this._tutorialFadeTimer) {
       clearTimeout(this._tutorialFadeTimer);
       this._tutorialFadeTimer = null;
@@ -1878,6 +1823,11 @@ export class HUD {
         this._el.tutorialBanner.classList.remove('is-visible', 'is-fading');
       }
       this._activeTutorialMoveId = null;
+      if (this._pendingLore && this._screen === 'playing') {
+        const queued = this._pendingLore;
+        this._pendingLore = null;
+        this.showLoreWhisper(queued.textOrKey, queued.levelIndex);
+      }
     }, 5700);
   }
 
@@ -1921,6 +1871,13 @@ export class HUD {
     if (this._screen !== 'playing') return;
 
     const lvlIdx = typeof levelIndex === 'number' ? levelIndex : this._selectedLevel;
+
+    // Never collide with an active Solar Shrine Tutorial Banner: defer cleanly until it clears
+    if (this._el.tutorialBanner && this._el.tutorialBanner.classList.contains('is-visible')) {
+      this._pendingLore = { textOrKey, levelIndex: lvlIdx };
+      return;
+    }
+
     let displayText = '';
     if (typeof textOrKey === 'number') {
       displayText = getLoreWhisper(lvlIdx, textOrKey);
@@ -1956,19 +1913,20 @@ export class HUD {
     void toast.offsetWidth;
     toast.classList.add('is-visible');
 
+    // Feather-light whisper fades gently after 3.8s
     this._loreFadeTimer = setTimeout(() => {
       if (this._el.loreToast) this._el.loreToast.classList.add('is-fading');
-    }, 4300);
+    }, 3800);
 
     this._loreHideTimer = setTimeout(() => {
       if (this._el.loreToast) {
         this._el.loreToast.classList.remove('is-visible', 'is-fading');
       }
       this._activeLoreInfo = null;
-    }, 4800);
+    }, 4250);
   }
 
-  hideLoreWhisper() {
+  hideLoreWhisper(clearPending = true) {
     if (this._loreFadeTimer) {
       clearTimeout(this._loreFadeTimer);
       this._loreFadeTimer = null;
@@ -1978,6 +1936,9 @@ export class HUD {
       this._loreHideTimer = null;
     }
     this._activeLoreInfo = null;
+    if (clearPending) {
+      this._pendingLore = null;
+    }
     if (this._el.loreToast) {
       this._el.loreToast.classList.remove('is-visible', 'is-fading');
     }

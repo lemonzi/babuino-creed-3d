@@ -372,6 +372,11 @@ export class Engine3D {
     this._victoryTimer = 0;
     this._fallWindAccum = 0;
     this._emittedLoreKeys = new Set();
+    if (Array.isArray(lvl.loreZones)) {
+      for (let i = 0; i < lvl.loreZones.length; i++) {
+        lvl.loreZones[i].triggered = false;
+      }
+    }
     this._lastMoveId = null;
 
     // Reset input state cleanly on level load
@@ -897,10 +902,11 @@ export class Engine3D {
     // Update character yaw, runCycle, footsteps, speedRatio, and locomotion state
     this._updateLocomotionVisuals(wish, wishMag, dt);
 
-    // World interactions: Shrines, Relics, Checkpoints, Hay Bed, Hazards & Abyss
+    // World interactions: Shrines, Relics, Checkpoints, Spatial Lore Landmarks, Hay Bed, Hazards & Abyss
     this._checkShrines();
     this._checkRelics();
     this._checkCheckpoints();
+    this._checkLoreZones();
     this._checkHayBed();
     this._checkHazardsAndAbyss();
 
@@ -2465,6 +2471,23 @@ export class Engine3D {
         if (cp.loreKey) {
           this._emitLore(cp.loreKey, 'checkpoint', cp);
         }
+      }
+    }
+  }
+
+  _checkLoreZones() {
+    const zones = this.level && this.level.loreZones;
+    if (!Array.isArray(zones) || zones.length === 0) return;
+    const p = this.player;
+    if (!p || p.state === 'desync') return;
+
+    for (let i = 0; i < zones.length; i++) {
+      const lz = zones[i];
+      if (!lz || lz.triggered) continue;
+      const r = typeof lz.radius === 'number' ? lz.radius : 4.0;
+      if (Math.abs(p.z - lz.z) <= r) {
+        lz.triggered = true;
+        this._emitLore(lz.loreKey, 'landmark', lz);
       }
     }
   }

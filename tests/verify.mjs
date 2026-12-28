@@ -711,9 +711,13 @@ await test('i18n.js supports EN/CA/ES with key parity, zero emojis, zero AC jarg
     for (let i = 0; i < 3; i++) {
       const lv = getLevelText(i);
       assert.ok(lv.name && lv.subtitle && lv.cardTitle && lv.hudLabel && lv.seqBadge && lv.actBadge, `Missing chapter text ${lang}[${i}]`);
-      assert.ok(Array.isArray(lv.briefLines) && lv.briefLines.length === 3, `Expected 3 briefLines for ${lang}[${i}]`);
+      assert.ok(Array.isArray(lv.briefLines) && lv.briefLines.length === 1, `Expected 1 concise briefLine for ${lang}[${i}]`);
       assert.ok(lv.epilogueQuote && lv.epilogueTitle && lv.epilogueBody, `Missing epilogue for ${lang}[${i}]`);
-      assert.ok(Array.isArray(lv.loreWhispers) && lv.loreWhispers.length >= 3, `Expected >= 3 loreWhispers for ${lang}[${i}]`);
+      assert.ok(lv.epilogueBody.length <= 130, `epilogueBody too long (${lv.epilogueBody.length} chars) for ${lang}[${i}]`);
+      assert.ok(Array.isArray(lv.loreWhispers) && lv.loreWhispers.length === 4, `Expected 4 landmark loreWhispers for ${lang}[${i}]`);
+      for (let w = 0; w < lv.loreWhispers.length; w++) {
+        assert.ok(lv.loreWhispers[w].length <= 88, `loreWhisper too verbose (${lv.loreWhispers[w].length} chars) in ${lang}[${i}][${w}]`);
+      }
       assert.ok(getLoreWhisper(i, `seq${i + 1}_lore_2`).length > 10, `getLoreWhisper failed for ${lang}[${i}]`);
       assert.ok(!acJargonRe.test(lv.epilogueBody) && !acJargonRe.test(lv.briefLines.join(' ')), `AC jargon found in ${lang}[${i}] lore`);
     }
@@ -890,19 +894,70 @@ await test('Canvas3DFallbackRenderer renders all 3 chapters, Canopy Sight & all 
   assert.ok(hudSrc.includes('setRendererInfo'), 'hud.js missing setRendererInfo footer helper');
 });
 
-// 22. Build outputs & Network-First SW v7 verification (if built)
+// 22. Spatial loreZones trigger cleanly in Engine3D & zero blocking briefing wall
+await test('Spatial Girona landmark loreZones trigger once per run, reset on loadLevel, and Start skips briefing modal', () => {
+  for (let lvlIdx = 0; lvlIdx < 3; lvlIdx++) {
+    const events = [];
+    const engine = new Engine3D({ onEvent: (type, payload) => events.push({ type, payload }) });
+    engine.loadLevel(lvlIdx);
+    const st = engine.getState();
+    assert.ok(Array.isArray(st.level.loreZones) && st.level.loreZones.length === 4, `Chapter ${lvlIdx} must have 4 loreZones`);
+
+    // Standing at spawn should NOT trigger any loreZone prematurely
+    for (let f = 0; f < 4; f++) engine.update(1 / 60);
+    assert.equal(events.filter((e) => e.type === 'lore').length, 0, `Chapter ${lvlIdx} triggered loreZone at spawn`);
+
+    // Passing through each spatial loreZone emits 'lore' with source === 'landmark' exactly once
+    for (let i = 0; i < st.level.loreZones.length; i++) {
+      const lz = st.level.loreZones[i];
+      assert.equal(lz.triggered, false, `loreZone ${lz.id} should start untriggered`);
+      st.player.x = 0;
+      st.player.z = lz.z;
+      st.player.y = 10;
+      st.player.vx = 0;
+      st.player.vy = 0;
+      st.player.vz = 0;
+      st.player.state = 'run';
+      engine.update(1 / 60);
+      assert.equal(lz.triggered, true, `loreZone ${lz.id} did not mark triggered=true`);
+    }
+
+    const loreEvents = events.filter((e) => e.type === 'lore');
+    assert.equal(loreEvents.length, 4, `Expected 4 landmark lore events in Chapter ${lvlIdx}, got ${loreEvents.length}`);
+    for (const ev of loreEvents) {
+      assert.equal(ev.payload.source, 'landmark', `Expected source==='landmark', got ${ev.payload.source}`);
+    }
+
+    // Re-running update on the same zone must NOT double-fire
+    engine.update(1 / 60);
+    assert.equal(events.filter((e) => e.type === 'lore').length, 4, `Duplicate lore event fired in Chapter ${lvlIdx}`);
+
+    // Reloading resets triggered=false cleanly
+    engine.loadLevel(lvlIdx);
+    assert.ok(engine.getState().level.loreZones.every((lz) => lz.triggered === false), `loadLevel(${lvlIdx}) did not reset loreZones`);
+  }
+
+  // Verify zero blocking briefing overlay in main.js & hud.js
+  const mainSrc = fs.readFileSync(path.join(SRC_DIR, 'main.js'), 'utf8');
+  const hudSrc = fs.readFileSync(path.join(SRC_DIR, 'hud.js'), 'utf8');
+  assert.ok(!mainSrc.includes("setScreen('briefing'"), 'main.js must not enter blocking briefing screen');
+  assert.ok(!hudSrc.includes('data-screen="briefing"'), 'hud.js must not render blocking briefing modal');
+  assert.ok(hudSrc.includes('_pendingLore'), 'hud.js missing tutorial/whisper deferral guard');
+});
+
+// 23. Build outputs & Network-First SW v8 verification (if built)
 if (fs.existsSync(ASSETS_BUNDLE) && fs.existsSync(DIST_HTML)) {
-  await test('GitHub Pages assets, Network-First sw.js v7 & 100% offline dist HTML are valid', () => {
+  await test('GitHub Pages assets, Network-First sw.js v8 & 100% offline dist HTML are valid', () => {
     const swSrc = fs.readFileSync(SW_JS, 'utf8');
-    assert.ok(swSrc.includes('babuino-3d-v7'), 'sw.js missing babuino-3d-v7 cache name');
+    assert.ok(swSrc.includes('babuino-3d-v8'), 'sw.js missing babuino-3d-v8 cache name');
     assert.ok(swSrc.includes('networkFirst'), 'sw.js missing Network-First handler');
-    assert.ok(swSrc.includes('./assets/bundle.js?v=23'), 'sw.js missing ./assets/bundle.js?v=23');
+    assert.ok(swSrc.includes('./assets/bundle.js?v=24'), 'sw.js missing ./assets/bundle.js?v=24');
 
     const indexHtml = fs.readFileSync(INDEX_HTML, 'utf8');
     assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
     assert.ok(indexHtml.includes('data:image/svg+xml'), 'index.html missing inline SVG favicon');
-    assert.ok(indexHtml.includes('./assets/styles.css?v=23'), 'index.html missing ./assets/styles.css?v=23');
-    assert.ok(indexHtml.includes('./assets/bundle.js?v=23'), 'index.html missing ./assets/bundle.js?v=23');
+    assert.ok(indexHtml.includes('./assets/styles.css?v=24'), 'index.html missing ./assets/styles.css?v=24');
+    assert.ok(indexHtml.includes('./assets/bundle.js?v=24'), 'index.html missing ./assets/bundle.js?v=24');
 
     assert.ok(fs.existsSync(ASSETS_CSS), 'Missing assets/styles.css');
     const bundleJs = fs.readFileSync(ASSETS_BUNDLE, 'utf8');

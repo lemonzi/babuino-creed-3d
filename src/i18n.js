@@ -607,18 +607,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CH I · SUNLIT CANOPY STEPS',
       subtitle: 'Moss-swallowed limestone stairs — Awaken the Seven Solar Shrines',
       briefLines: Object.freeze([
-        'Centuries after the jungle reclaimed the valley of the four rivers, ninety moss-swallowed limestone steps still climb toward the morning sun.',
-        'You are Kael’an, a young Sun-Runner baboon. Seven carved Solar Shrines await along the sunlit terraces to awaken each parkour technique before the Great Monsoon Eclipse.',
-        'Pass the weathered stone lioness by the ancient gate, awaken the seven arts step by step, and sound the Summit Call from the Dawn Sky Perch.'
+        'Ninety moss-swallowed limestone steps climb toward the Dawn Sky Perch.'
       ]),
-      epilogueQuote: '“Touch the stone lioness at the gate, and the ninety sunlit steps will always carry you home.”',
+      epilogueQuote: '“Brush the stone lioness, and the ninety sunlit steps carry you home.”',
       epilogueTitle: 'THE SEVEN SOLAR SHRINES AWAKENED',
-      epilogueBody: 'Rising from emerald moss and hibiscus petals, Kael’an carries all seven Sun-Runner techniques in unbroken rhythm. Downriver, monsoon clouds gather over the jade gorge—the ancient viaducts call.',
+      epilogueBody: 'All seven solar arts awaken in rhythm—downriver, monsoon mist beckons over the jade viaducts.',
       loreWhispers: Object.freeze([
-        '“By the lower gate stands a weathered stone lioness; old canopy runners still brush her flank for a safe return.”',
-        '“Ninety pale limestone steps once echoed with bells; today they echo with the bounds of the Sun-Runners.”',
-        '“Four rivers met below these roots before the rainforest rose—follow the sunlit stone and never lose the wind.”',
-        '“Each golden Sun Talisman holds warmth from before the Great Eclipse, waiting where only nimble hands climb.”'
+        '“Brush the stone lioness at the gate, and the ninety steps bring you home.”',
+        '“Slip beneath El Call’s low stone arches—roots hold what kings forgot.”',
+        '“Ninety pale limestone steps once rang with bells; now they answer your pace.”',
+        '“Four rivers meet below these roots; climb the bell-spire to claim the wind.”'
       ])
     }),
     Object.freeze({
@@ -632,18 +630,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CH II · JADE CASCADE VIADUCTS',
       subtitle: 'Hanging ochre facades & red-iron trusses — Crumbling spans & twin waterfalls',
       briefLines: Object.freeze([
-        'Along the misty jade gorge, tall faded ochre, saffron, and terracotta river-houses lean over roaring cascades, half-swallowed by hanging lianas.',
-        'With all seven techniques awakened, Kael’an races across crumbling limestone aqueducts and a rusted crimson iron lattice bridge still spanning the spray.',
-        'Skim beneath low stone lintels, outrun trembling slabs, and carry the solar spark across the twin waterfalls toward the upper wall.'
+        'Hanging ochre facades and crimson iron span the roaring jade gorge.'
       ]),
-      epilogueQuote: '“Where saffron walls lean over jade water and crimson iron hums in the mist, the Sun-Runner flies untouched.”',
+      epilogueQuote: '“Where saffron walls lean and crimson iron hums, the Sun-Runner flies.”',
       epilogueTitle: 'ACROSS THE RED-IRON GORGE',
-      epilogueBody: 'Kael’an’s Summit Call rings across the hanging facades and twin waterfalls, scattering scarlet macaws into the canyon mist. Ahead rises the last ascent before eclipse-fall: the Amber Crown Spire.',
+      epilogueBody: 'Your Summit Call echoes past the red-iron bridge—ahead rises the Amber Crown Spire.',
       loreWhispers: Object.freeze([
-        '“Faded ochre and terracotta windows still gaze down at the jade gorge, now framing nests of emerald parrots.”',
-        '“Men once riveted that crimson iron lattice against the flood; now lianas braid its beams above the cascades.”',
-        '“When ancient river mortar trembles underfoot, trust your momentum—hesitation is the only true chasm.”',
-        '“Twin waterfalls guard the hidden stair climbing from the drowned riverbanks toward the old stone watchwall.”'
+        '“Ochre and saffron facades lean over jade water, now nested by parrots.”',
+        '“When river mortar trembles underfoot, run—hesitation is the only chasm.”',
+        '“Rusted crimson iron lattice still spans the spray, braided in lianas.”',
+        '“Twin waterfalls guard the hidden stair rising toward the old watchwall.”'
       ])
     }),
     Object.freeze({
@@ -657,18 +653,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CH III · AMBER CROWN SPIRE',
       subtitle: 'Torchlit battlements & root-woven arches — Rekindle the Crown Beacon',
       briefLines: Object.freeze([
-        'Amber twilight settles over the narrow root-woven stone arches of the old quarter as golden swarms drift above the broken battlements.',
-        'Before the Great Monsoon Eclipse seals the valley of the four rivers, Kael’an must conquer the crumbling sky-bridges and climb the great stone bell-tower.',
-        'Chain all seven techniques into pure solar flow, rekindle the Crown Beacon atop the Sky Perch, and take the final Canopy Plunge.'
+        'Torchlit battlements and the reclaimed bell-spire await the Crown Beacon.'
       ]),
-      epilogueQuote: '“Above the four rivers and the reclaimed bell-tower, the Crown Beacon burns—and the canopy runs free.”',
+      epilogueQuote: '“Above the four rivers, the Crown Beacon burns—and the canopy runs free.”',
       epilogueTitle: 'KEEPER OF THE CROWN BEACON',
-      epilogueBody: 'Standing tall amidst glowing petals beneath the rekindled bell-tower flame, Kael’an watches the monsoon clouds part in liquid gold over the sunlit valley of the four rivers. Across every vine-draped step, red-iron span, and ancient battlement, the legend of Babuino—Sun-Runner of the Canopy—endures.',
+      epilogueBody: 'The monsoon clouds part in liquid gold over the four rivers as the legend of Babuino endures.',
       loreWhispers: Object.freeze([
-        '“Through the narrow root-woven arches of the old quarter, the evening wind still whispers in stone.”',
-        '“Golden swarms drift above the broken watchwall whenever a true runner climbs toward the bell-tower.”',
-        '“Ten generations of canopy wildlife have watched this great bell-tower rise above the rainforest mist.”',
-        '“When the Crown Beacon blazes at twilight, step off the Sky Perch and let the blossoms catch your fall.”'
+        '“Through root-woven arches of the old quarter, twilight whispers in stone.”',
+        '“Torchlit battlements crown the ridge—every merlon remembers a runner.”',
+        '“Golden swarms drift above the broken wall whenever a true runner climbs.”',
+        '“Kindle the bell-spire Crown Beacon, then trust the blossoms below.”'
       ])
     })
   ]),
@@ -685,18 +679,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP I · GRAONS DEL DOSSEL SOLAR',
       subtitle: 'Escales de calcària cobertes de molsa — Desperta els Set Santuaris Solars',
       briefLines: Object.freeze([
-        'Segles després que la selva reconquerís la vall dels quatre rius, noranta graons de pedra calcària encara s’enfilen cap al sol del matí.',
-        'Ets en Kael’an, un jove babuí Corredor Solar. Set Santuaris Solars esculpits t’esperen a les terrasses per despertar cada tècnica abans del Gran Eclipsi del Monsó.',
-        'Passa vora la vella lleona de pedra del portal antic, desperta les set arts pas a pas i fes ressonar la Crida del Cim des del Mirador de l’Alba.'
+        'Noranta graons de calcària i molsa pugen cap al Mirador de l’Alba.'
       ]),
-      epilogueQuote: '«Toca la lleona de pedra vora el portal, i els noranta graons assolellats sempre et tornaran a casa.»',
+      epilogueQuote: '«Toca la lleona de pedra, i els noranta graons sempre et portaran a casa.»',
       epilogueTitle: 'ELS SET SANTUARIS SOLARS DESPERTATS',
-      epilogueBody: 'Alçant-se entre molsa maragda i pètals d’hibisc, en Kael’an domina ja les set tècniques del Corredor Solar en un ritme perfecte. Riu avall, els núvols del monsó s’apleguen sobre la gorja jade.',
+      epilogueBody: 'Les set arts solars desperten en ritme: riu avall, la boira crida des dels viaductes jade.',
       loreWhispers: Object.freeze([
-        '«Vora el portal baix s’alça una lleona de pedra desgastada; els vells corredors encara li toquen el flanc per tornar sans i estalvis.»',
-        '«Noranta graons de pedra pàl·lida ressonaven abans amb campanes; avui ressonen amb les passes dels Corredors Solars.»',
-        '«Quatre rius s’unien sota aquestes arrels abans que pugés la selva: segueix la pedra daurada i no perdis mai el vent.»',
-        '«Cada Talismà Solar conserva l’escalfor d’abans del Gran Eclipsi, allà on només arriben mans àgils.»'
+        '«Toca la lleona de pedra al portal, i els noranta graons et tornaran.»',
+        '«Passa sota els arcs baixos del Call: les arrels guarden la pedra.»',
+        '«Noranta graons pàl·lids sonaven a campana; avui responen al teu pas.»',
+        '«Quatre rius s’uneixen sota les arrels; puja al campanar i pren el vent.»'
       ])
     }),
     Object.freeze({
@@ -710,18 +702,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP II · VIADUCTES DE CASCADA JADE',
       subtitle: 'Façanes ocres i gelosia de ferro roig — Trams esfondrats i cascades bessones',
       briefLines: Object.freeze([
-        'Sobre la gorja de boira jade, altes cases ocres, safrà i terracota s’inclinen sobre cascades rugents, mig engolides per lianes penjants.',
-        'Amb les set tècniques despertes, en Kael’an corre per viaductes de pedra esfondrats i una gelosia rovellada de ferro carmesí que encara creua l’escuma.',
-        'Llisca sota llindes baixes de pedra, fuig de lloses que tremolen i porta l’espurna solar més enllà de les cascades bessones.'
+        'Façanes ocres i ferro roig creuen la gorja rugent de cascades jade.'
       ]),
-      epilogueQuote: '«Allà on els murs safrà miren l’aigua jade i el ferro carmesí vibra dins la boira, el Corredor Solar vola lliure.»',
+      epilogueQuote: '«On els murs safrà miren l’aigua i vibra el ferro roig, el corredor vola.»',
       epilogueTitle: 'MÉS ENLLÀ DE LA GORJA DE FERRO ROIG',
-      epilogueBody: 'La Crida del Cim d’en Kael’an ressona per les façanes penjades i les cascades bessones, enlairant guacamais escarlata dins la boira. Al davant s’alça l’últim cim abans de l’eclipsi: l’Agulla de la Corona d’Ambre.',
+      epilogueBody: 'La teva Crida del Cim ressona pel pont de ferro roig: al davant s’alça l’Agulla d’Ambre.',
       loreWhispers: Object.freeze([
-        '«Finestres ocres i terracota encara guaiten la gorja jade, ara emmarcant nius de lloros maragda.»',
-        '«Antigament reblaren aquella gelosia de ferro roig contra les riuades; avui les lianes n’abracen les bigues sobre les cascades.»',
-        '«Quan el morter antic del riu tremola sota els peus, confia en l’impuls: dubtar és l’únic abisme real.»',
-        '«Les cascades bessones custodien l’escala oculta que puja de les ribes negades cap a la vella muralla.»'
+        '«Façanes ocres i safrà guaiten l’aigua jade, plenes de nius de lloros.»',
+        '«Quan el morter del riu tremoli, corre: dubtar és l’únic abisme real.»',
+        '«La gelosia de ferro carmesí encara creua l’escuma, abraçada per lianes.»',
+        '«Les cascades bessones custodien l’escala oculta cap a la vella muralla.»'
       ])
     }),
     Object.freeze({
@@ -735,18 +725,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP III · AGULLA DE LA CORONA D’AMBRE',
       subtitle: 'Merlets amb torxes i arcs d’arrels — Reencén el Far de la Corona',
       briefLines: Object.freeze([
-        'El crepuscle ambre davalla sobre els estrets arcs de pedra trenats d’arrels del barri antic mentre eixams daurats suren damunt els merlets trencats.',
-        'Abans que el Gran Eclipsi del Monsó segelli la vall dels quatre rius, en Kael’an ha de vèncer els ponts esfondrats i escalar el gran campanar de pedra.',
-        'Enllaça les set tècniques en flux solar pur, reencén el Far de la Corona al Mirador del Cel i fes el Salt del Dossel final.'
+        'Merlets amb torxes i el campanar reconquerit esperen el Far de la Corona.'
       ]),
-      epilogueQuote: '«Sobre els quatre rius i el campanar reconquerit, el Far de la Corona crema—i el dossel corre lliure.»',
+      epilogueQuote: '«Sobre els quatre rius crema el Far de la Corona, i el dossel corre lliure.»',
       epilogueTitle: 'GUARDIÀ DEL FAR DE LA CORONA',
-      epilogueBody: 'Dret entre pètals brillants sota la flama reencesa del gran campanar, en Kael’an veu obrir-se els núvols del monsó en or líquid sobre la vall dels quatre rius. Per cada graó cobert de molsa, tram de ferro roig i vella muralla, perdura la llegenda de Babuí, Corredor Solar del Dossel.',
+      epilogueBody: 'Els núvols del monsó s’obren en or líquid sobre els quatre rius mentre perdura la llegenda de Babuí.',
       loreWhispers: Object.freeze([
-        '«Pels estrets arcs de pedra teixits d’arrels del barri vell, el vent del vespre encara xiuxiueja entre les pedres.»',
-        '«Eixams daurats suren sobre els merlets de la muralla cada cop que un veritable corredor puja cap al campanar.»',
-        '«Deu generacions del bosc han contemplat aquest gran campanar alçant-se per sobre la boira de la selva.»',
-        '«Quan el Far de la Corona flamegi al crepuscle, salta des del Mirador del Cel i deixa que les flors t’acullin.»'
+        '«Pels arcs d’arrels del barri vell, el crepuscle encara xiuxiueja.»',
+        '«Merlets amb torxes coronen la carena: cada pedra recorda un corredor.»',
+        '«Eixams daurats suren sobre la muralla quan puja un veritable corredor.»',
+        '«Encén el Far de la Corona al campanar i confia en els pètals de sota.»'
       ])
     })
   ]),
@@ -763,18 +751,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP I · PELDAÑOS DEL DOSEL SOLAR',
       subtitle: 'Escalinata de caliza cubierta de musgo — Despierta los Siete Santuarios Solares',
       briefLines: Object.freeze([
-        'Siglos después de que la selva reclamara el valle de los cuatro ríos, noventa peldaños de piedra caliza aún ascienden hacia el sol de la mañana.',
-        'Eres Kael’an, un joven babuino Corredor Solar. Siete Santuarios Solares tallados aguardan en las terrazas para despertar cada técnica antes del Gran Eclipse del Monzón.',
-        'Pasa junto a la gastada leona de piedra del antiguo portal, despierta las siete artes paso a paso y lanza la Llamada de la Cumbre desde el Mirador del Alba.'
+        'Noventa peldaños de caliza y musgo ascienden hacia el Mirador del Alba.'
       ]),
-      epilogueQuote: '«Toca la leona de piedra junto al portal, y los noventa peldaños soleados siempre te traerán de vuelta a casa.»',
+      epilogueQuote: '«Roza la leona de piedra, y los noventa peldaños te traerán a casa.»',
       epilogueTitle: 'LOS SIETE SANTUARIOS SOLARES DESPERTADOS',
-      epilogueBody: 'Erguido entre musgo esmeralda y pétalos de hibisco, Kael’an domina ya las siete técnicas del Corredor Solar en ritmo perfecto. Río abajo, las nubes del monzón se ciernen sobre la garganta jade.',
+      epilogueBody: 'Las siete artes solares despiertan en ritmo: río abajo, la bruma llama desde los viaductos jade.',
       loreWhispers: Object.freeze([
-        '«Junto al portal bajo aguarda una gastada leona de piedra; los viejos corredores aún rozan su flanco para regresar a salvo.»',
-        '«Noventa peldaños de caliza pálida resonaron antaño con campanas; hoy resuenan con las zancadas de los Corredores Solares.»',
-        '«Cuatro ríos confluían bajo estas raíces antes de que alzara la selva: sigue la piedra dorada y no pierdas el viento.»',
-        '«Cada Talismán Solar guarda el calor anterior al Gran Eclipse, oculto donde solo alcanzan manos ágiles.»'
+        '«Roza la leona de piedra al portal, y los noventa peldaños te guiarán.»',
+        '«Deslízate bajo los arcos del Call: las raíces guardan la vieja piedra.»',
+        '«Noventa peldaños resonaron con campanas; hoy responden a tu zancada.»',
+        '«Cuatro ríos confluyen bajo estas raíces; sube al campanario con el viento.»'
       ])
     }),
     Object.freeze({
@@ -788,18 +774,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP II · VIADUCTOS DE CASCADA JADE',
       subtitle: 'Fachadas ocres y celosía de hierro rojo — Tramos quebradizos y cascadas gemelas',
       briefLines: Object.freeze([
-        'Sobre la bruma de la garganta jade, altas casas de ocre, azafrán y terracota se asoman sobre cascadas rugientes, medio envueltas en lianas.',
-        'Con las siete técnicas despiertas, Kael’an corre por viaductos de caliza quebradizos y una celosía oxidada de hierro carmesí que aún cruza la espuma.',
-        'Deslízate bajo dinteles bajos de piedra, escapa de losas temblorosas y lleva la chispa solar más allá de las cascadas gemelas.'
+        'Fachadas ocres y hierro rojo cruzan la rugiente garganta de jade.'
       ]),
-      epilogueQuote: '«Donde muros de azafrán miran al agua jade y el hierro carmesí vibra en la bruma, el Corredor Solar vuela libre.»',
+      epilogueQuote: '«Donde muros de azafrán miran al jade y vibra el hierro, vuela el corredor.»',
       epilogueTitle: 'A TRAVÉS DE LA GARGANTA DE HIERRO ROJO',
-      epilogueBody: 'La Llamada de la Cumbre de Kael’an resuena entre las fachadas colgadas y las cascadas gemelas, alzando guacamayos escarlata sobre la bruma. Delante aguarda la última cima antes del eclipse: la Aguja de la Corona Ámbar.',
+      epilogueBody: 'Tu Llamada de la Cumbre resuena junto al puente rojo: delante se alza la Aguja Ámbar.',
       loreWhispers: Object.freeze([
-        '«Ventanas de ocre y terracota aún contemplan la garganta jade, enmarcando hoy nidos de loros esmeralda.»',
-        '«Antaño remacharon aquella celosía de hierro rojo contra las crecidas; hoy las lianas trenzan sus vigas sobre las cascadas.»',
-        '«Cuando el viejo mortero del río tiembla bajo tus pies, confía en el impulso: dudar es el único abismo real.»',
-        '«Las cascadas gemelas guardan la escalera oculta que sube desde las riberas inundadas hacia la vieja muralla.»'
+        '«Fachadas ocres y azafrán miran al agua jade, hoy nido de loros.»',
+        '«Si el mortero del río tiembla, corre: dudar es el único abismo real.»',
+        '«La celosía de hierro carmesí aún cruza la espuma, trenzada en lianas.»',
+        '«Las cascadas gemelas guardan la escalera hacia la vieja muralla.»'
       ])
     }),
     Object.freeze({
@@ -813,18 +797,16 @@ const LEVEL_TEXT = Object.freeze({
       hudLabel: 'CAP III · AGUJA DE LA CORONA ÁMBAR',
       subtitle: 'Almenas con antorchas y arcos de raíces — Reaviva el Faro de la Corona',
       briefLines: Object.freeze([
-        'El crepúsculo ámbar desciende sobre los estrechos arcos de piedra trenzados de raíces del barrio antiguo mientras enjambres dorados flotan sobre las almenas rotas.',
-        'Antes de que el Gran Eclipse del Monzón selle el valle de los cuatro ríos, Kael’an debe superar los puentes quebradizos y escalar el gran campanario de piedra.',
-        'Encadena las siete técnicas en flujo solar puro, reaviva el Faro de la Corona en el Mirador del Cielo y ejecuta el Salto del Dosel final.'
+        'Almenas con antorchas y el campanario esperan el Faro de la Corona.'
       ]),
-      epilogueQuote: '«Sobre los cuatro ríos y el campanario reconquistado, el Faro de la Corona arde—y el dosel corre libre.»',
+      epilogueQuote: '«Sobre los cuatro ríos arde el Faro de la Corona, y el dosel corre libre.»',
       epilogueTitle: 'GUARDIÁN DEL FARO DE LA CORONA',
-      epilogueBody: 'Erguido entre pétalos luminosos bajo la llama reavivada del gran campanario, Kael’an observa abrirse las nubes del monzón en oro líquido sobre el valle de los cuatro ríos. En cada peldaño cubierto de musgo, tramo de hierro rojo y vieja muralla, perdura la leyenda de Babuino, Corredor Solar del Dosel.',
+      epilogueBody: 'Las nubes del monzón se abren en oro sobre los cuatro ríos mientras perdura la leyenda de Babuino.',
       loreWhispers: Object.freeze([
-        '«Por los estrechos arcos de piedra tejidos de raíces del barrio antiguo, el viento del ocaso aún susurra en la piedra.»',
-        '«Enjambres dorados flotan sobre las almenas de la vieja muralla cada vez que un verdadero corredor asciende hacia el campanario.»',
-        '«Diez generaciones del bosque han visto alzarse este gran campanario por encima de la bruma selvática.»',
-        '«Cuando el Faro de la Corona llamee al anochecer, lánzate desde el Mirador del Cielo y deja que las flores acojan tu vuelo.»'
+        '«Bajo los arcos de raíces del barrio antiguo, el ocaso susurra en piedra.»',
+        '«Almenas con antorchas coronan la cresta: cada piedra recuerda un salto.»',
+        '«Enjambres dorados flotan sobre la muralla cuando sube un gran corredor.»',
+        '«Enciende el Faro en el campanario y confía en las flores del fondo.»'
       ])
     })
   ])
